@@ -15,7 +15,7 @@ function filenames = resolveInputFiles(inputSpec)
         end
         if isempty(filenames)
             error('mcview:InvalidFilename', ...
-                'Selezionare almeno un file NetCDF.');
+                'Select at least one NetCDF file.');
         end
         return;
     end
@@ -30,7 +30,7 @@ function filenames = resolveInputFiles(inputSpec)
 
     if ~ischar(inputSpec) || size(inputSpec, 1) ~= 1
         error('mcview:InvalidFilename', ...
-            'Il file deve essere indicato con testo o con una cella di testi.');
+            'Files must be provided as text or a cell array of text values.');
     end
     if isempty(inputSpec)
         filenames = {};
@@ -48,7 +48,7 @@ function filenames = resolveInputFiles(inputSpec)
     end
     if isempty(entries)
         error('mcview:NoFilesMatched', ...
-            'Nessun file corrisponde al pattern: %s', inputSpec);
+            'No files match the pattern: %s', inputSpec);
     end
 
     filenames = cell(1, numel(entries));

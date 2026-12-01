@@ -1,14 +1,14 @@
 function viewer = mcview(filename)
-%MCVIEW Esplora interattivamente file NetCDF in MATLAB e GNU Octave.
-%   MCVIEW apre una finestra vuota e permette di scegliere un file.
-%   MCVIEW(FILENAME) apre direttamente il file NetCDF indicato.
-%   MCVIEW(PATTERN) apre tutti i file che corrispondono a una wildcard,
-%   per esempio MCVIEW('run_*.nc').
-%   MCVIEW({FILE1, FILE2, ...}) concatena file compatibili lungo tempo.
-%   Dalla Command Window sono valide anche le forme MCVIEW file.nc e
-%   MCVIEW run_*.nc.
+%MCVIEW Interactively explore NetCDF files in MATLAB and GNU Octave.
+%   MCVIEW opens an empty viewer and lets you choose a file.
+%   MCVIEW(FILENAME) opens the specified NetCDF file directly.
+%   MCVIEW(PATTERN) opens every file matching a wildcard pattern, for
+%   example MCVIEW('run_*.nc').
+%   MCVIEW({FILE1, FILE2, ...}) concatenates compatible files over time.
+%   Command syntax such as MCVIEW file.nc and MCVIEW run_*.nc is also
+%   supported.
 %
-%   H = MCVIEW(...) restituisce l'handle della finestra.
+%   H = MCVIEW(...) returns the viewer figure handle.
 
     if nargin < 1
         filename = '';

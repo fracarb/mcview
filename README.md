@@ -17,20 +17,27 @@ MCVIEW currently provides:
   along an existing time dimension, and stacking of repeated 2D fields along
   a virtual `file_index` dimension;
 - recursive reading of variables stored in NetCDF4 groups;
-- an expandable tree browser for NetCDF4 groups and subgroups, while preserving
-  full paths such as `/ocean/temp`;
+- alphabetically sorted variables in collapsible 1D, 2D, 3D, and 4D
+  categories, while preserving expandable NetCDF4 groups and full paths such
+  as `/ocean/temp`;
 - empty plot axes until a variable is explicitly selected;
 - scalar, 1D series, and 2D field visualization;
 - free selection of the X and Y dimensions;
-- slicing along every remaining dimension;
+- spatial slicing along the axis orthogonal to the displayed plane;
 - quick XY, XZ, and YZ plane selection based on CF names and attributes;
 - automatic selection of the axis orthogonal to the displayed plane, with cut
   positions specified either by index or physical coordinate;
-- independent spatial-cut and scan dimensions, for example an XZ slice at
+- independent spatial-cut and temporal dimensions, for example an XZ slice at
   Y=32 animated over time;
 - dedicated controls for moving the spatial cut forward or backward without
   changing the selected time frame;
-- forward, backward, and animated navigation along any excluded dimension;
+- matching spatial-cut and temporal-scan controllers, both showing the current
+  index, total positions, coordinate value, navigation arrows, and slider;
+- forward, backward, and animated navigation along the detected temporal dimension;
+- smooth temporal playback that updates the existing plot without clearing the axes
+  between frames;
+- an English-language interface, including controls, dialogs, tooltips, status
+  messages, and command-line errors;
 - animation speed, direction, loop control, and support for growing files;
 - a 24-slice cache for smooth animation, with configurable 64, 256, or 512 MB
   memory limits;
@@ -56,6 +63,8 @@ MCVIEW currently provides:
   same temporal snapshot even when sequence dimensions use different names,
   with independent color limits for each side-by-side field;
 - longitude/latitude maps, 2D curvilinear grids, and dateline handling;
+- WRF curvilinear grids discovered automatically from `XLAT` and
+  `XLON`/`XLONG`, even without a CF `coordinates` attribute;
 - automatic X=longitude and Y=latitude selection from CF metadata, including
   datasets whose dimensions are declared as `lat, lon`;
 - longitude/latitude and Mercator views with Natural Earth 1:10m coastlines,

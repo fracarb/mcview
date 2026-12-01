@@ -14,7 +14,7 @@ function text = formatAttributeValue(value)
             formatted = sprintf('%.8g ', shown);
             text = ['[', strtrim(formatted), ']'];
             if numel(flat) > numel(shown)
-                text = [text, sprintf(' ... (%d valori)', numel(flat))];
+                text = [text, sprintf(' ... (%d values)', numel(flat))];
             end
         end
     elseif iscell(value)

@@ -9,7 +9,7 @@ function info = readDatasetInfo(filename)
         filenames = {char(filename)};
     end
     if isempty(filenames)
-        error('mcview:InvalidFilename', 'Selezionare almeno un file NetCDF.');
+        error('mcview:InvalidFilename', 'Select at least one NetCDF file.');
     end
 
     infos = cell(1, numel(filenames));
@@ -31,18 +31,18 @@ end
 function info = readSingleDatasetInfo(filename)
     hasIsString = exist('isstring', 'builtin') ~= 0 || exist('isstring', 'file') ~= 0;
     if ~(ischar(filename) || (hasIsString && isstring(filename)))
-        error('mcview:InvalidFilename', 'Il nome del file deve essere testo.');
+        error('mcview:InvalidFilename', 'The filename must be text.');
     end
     filename = char(filename);
     if exist(filename, 'file') ~= 2
-        error('mcview:FileNotFound', 'File non trovato: %s', filename);
+        error('mcview:FileNotFound', 'File not found: %s', filename);
     end
 
     try
         info = ncinfo(filename);
     catch exception
         error('mcview:InvalidDataset', ...
-            'Impossibile leggere "%s": %s', filename, exception.message);
+            'Unable to read "%s": %s', filename, exception.message);
     end
 
     if ~isfield(info, 'Variables')

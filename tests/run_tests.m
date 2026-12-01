@@ -12,6 +12,7 @@ function run_tests()
     testInputFileResolution();
     testWorkspaceExportHelpers();
     testDimensionSelection();
+    testVariableTreeGrouping();
     testViewerLayout();
     testCFAxisSelection();
     testSlicePreparation();
@@ -21,11 +22,12 @@ function run_tests()
     testClassicRootVariables();
     testNetcdfGroups();
     testCurvilinearCoordinates();
+    testWRFCoordinates();
     testMultiFileConcatenation();
     testMultiFile2DStack();
     testTemporalComparison();
 
-    fprintf('MCVIEW: tutti i test sono passati su %s %s.\n', ...
+    fprintf('MCVIEW: all tests passed on %s %s.\n', ...
         environment.name, environment.version);
 end
 
@@ -101,6 +103,43 @@ function testViewerLayout()
     assert(layout.variableList(3) == layout.planePopup(3));
     assert(layout.exportButton(1) + layout.exportButton(3) == ...
         layout.axes(1) + layout.axes(3));
+    assert(layout.cutPreviousButton(1) == layout.previousButton(1));
+    assert(layout.cutPreviousButton(3) == layout.previousButton(3));
+    assert(layout.fixedSlider(1) == layout.scanSlider(1));
+    assert(layout.fixedSlider(3) == layout.scanSlider(3));
+    assert(layout.cutNextButton(1) == layout.nextButton(1));
+    assert(layout.fixedValueText(1) == layout.scanValueText(1));
+    assert(layout.fixedValueText(3) == layout.scanValueText(3));
+end
+
+function testVariableTreeGrouping()
+    variables = [treeVariable('zeta', 1), ...
+        treeVariable('Alpha', 1), ...
+        treeVariable('beta', 2), ...
+        treeVariable('Gamma', 3), ...
+        treeVariable('delta', 4), ...
+        treeVariable('scalar', 0), ...
+        treeVariable('high', 5)];
+    info = struct('Variables', variables);
+
+    [labels, variableIndices, nodes, expanded] = mcv.variableTreeRows(info);
+    assert(isempty(expanded));
+    assert(~any(variableIndices > 0));
+    assert(numel(labels) == 7);
+    assert(~isempty(strfind(labels{2}, '0D scalars'))); %#ok<STREMP>
+    assert(~isempty(strfind(labels{3}, '1D variables'))); %#ok<STREMP>
+    assert(~isempty(strfind(labels{4}, '2D variables'))); %#ok<STREMP>
+    assert(~isempty(strfind(labels{5}, '3D variables'))); %#ok<STREMP>
+    assert(~isempty(strfind(labels{6}, '4D variables'))); %#ok<STREMP>
+    assert(~isempty(strfind(labels{7}, '5D+ variables'))); %#ok<STREMP>
+
+    expanded = nodes(2:end);
+    [labels, variableIndices] = mcv.variableTreeRows(info, expanded);
+    assert(all(ismember(1:numel(variables), variableIndices)));
+    alphaRow = find(variableIndices == 2, 1);
+    zetaRow = find(variableIndices == 1, 1);
+    assert(alphaRow < zetaRow);
+    assert(strcmp(strtrim(labels{alphaRow}), 'Alpha'));
 end
 
 function testCFAxisSelection()
@@ -188,14 +227,68 @@ function testCurvilinearCoordinates()
     assert(isequal(wrappedGrid, [-10, -9; 0, 1; 10, 11]));
 end
 
+function testWRFCoordinates()
+    filename = [tempname(), '.nc'];
+    cleanup = onCleanup(@() deleteIfPresent(filename)); %#ok<NASGU>
+
+    longitude1 = [-123.0, -122.7; -122.5, -122.2; -122.0, -121.7];
+    longitude2 = longitude1 + 0.1;
+    latitude1 = [44.0, 44.5; 44.2, 44.7; 44.4, 44.9];
+    latitude2 = latitude1 + 0.05;
+    field1 = reshape(1:6, [3, 2]);
+    field2 = field1 + 10;
+
+    longitude = zeros(2, 2, 3);
+    latitude = zeros(2, 2, 3);
+    field = zeros(2, 2, 3);
+    longitude(1, :, :) = permute(longitude1, [3, 2, 1]);
+    longitude(2, :, :) = permute(longitude2, [3, 2, 1]);
+    latitude(1, :, :) = permute(latitude1, [3, 2, 1]);
+    latitude(2, :, :) = permute(latitude2, [3, 2, 1]);
+    field(1, :, :) = permute(field1, [3, 2, 1]);
+    field(2, :, :) = permute(field2, [3, 2, 1]);
+
+    dimensions = {'Time', 2, 'south_north', 2, 'west_east', 3};
+    nccreate(filename, 'XLON', 'Dimensions', dimensions);
+    ncwrite(filename, 'XLON', longitude);
+    ncwriteatt(filename, 'XLON', 'units', 'degree_east');
+    nccreate(filename, 'XLAT', 'Dimensions', dimensions);
+    ncwrite(filename, 'XLAT', latitude);
+    ncwriteatt(filename, 'XLAT', 'units', 'degree_north');
+    nccreate(filename, 'T2', 'Dimensions', dimensions);
+    ncwrite(filename, 'T2', field);
+
+    info = mcv.readDatasetInfo(filename);
+    variableInfo = info.Variables(strcmp({info.Variables.Name}, 'T2'));
+    [xDimension, yDimension] = ...
+        mcv.chooseVariablePlotDimensions(info, variableInfo);
+    assert(xDimension == 3 && yDimension == 2);
+
+    [data, xGrid, yGrid, selection, axesInfo] = mcv.readVariableSlice( ...
+        filename, info, variableInfo, xDimension, yDimension, [2, 1, 1]);
+    assert(isequal(data, field2));
+    assert(isequal(xGrid, longitude2));
+    assert(isequal(yGrid, latitude2));
+    assert(isequal(selection.start, [2, 1, 1]));
+    assert(mcv.isGeographicAxes(axesInfo));
+
+    options = struct('wrapLongitude', true, ...
+        'projection', 'equirectangular', 'showCoast', true);
+    [~, ~, ~, ~, geoInfo] = mcv.prepareGeographicSlice( ...
+        data, xGrid, yGrid, axesInfo, options);
+    assert(geoInfo.isGeographic);
+end
+
 function testRangeAndGeography()
     assert(abs(mcv.percentile([1, 2, 3, 4], 25) - 1.75) < 1e-12);
     assert(abs(mcv.percentile([1, 2, 3, 4], 98) - 3.94) < 1e-12);
     assert(strcmp(mcv.variableUnitsLabel('temperature', 'K'), 'temperature [K]'));
     assert(strcmp(mcv.variableUnitsLabel('mask', ''), 'mask'));
-    assert(isequal(mcv.coastlineColor('Nero'), [0, 0, 0]));
-    assert(isequal(mcv.coastlineColor('Bianco'), [1, 1, 1]));
-    assert(isequal(mcv.coastlineColor('Rosso'), [0.90, 0.10, 0.10]));
+    assert(isequal(mcv.coastlineColor('Black'), [0, 0, 0]));
+    assert(isequal(mcv.coastlineColor('White'), [1, 1, 1]));
+    assert(isequal(mcv.coastlineColor('Red'), [0.90, 0.10, 0.10]));
+    assert(isequal(mcv.coastlineColor('Gray'), [0.45, 0.45, 0.45]));
+    assert(isequal(mcv.coastlineColor('Cyan'), [0.05, 0.80, 0.85]));
     map = mcv.divergingMap(5);
     assert(isequal(size(map), [5, 3]));
     assert(all(abs(map(3, :) - 1) < 1e-12));
@@ -304,19 +397,43 @@ function testNetcdfGroups()
 
     [treeLabels, treeVariables, treeGroups, expandedGroups] = ...
         mcv.variableTreeRows(info);
-    oceanRow = find(strcmp(treeGroups, '/ocean'), 1);
-    nestedRow = find(strcmp(treeGroups, '/ocean/nested'), 1);
+    assert(isempty(expandedGroups));
+    dimensionRow = find(cellfun(@(label) ...
+        ~isempty(strfind(label, '1D variables')), treeLabels), 1); %#ok<STREMP>
+    assert(~isempty(dimensionRow));
+    dimensionNode = treeGroups{dimensionRow};
+    [treeLabels, treeVariables, treeGroups] = ...
+        mcv.variableTreeRows(info, {dimensionNode});
+    oceanRow = find(cellfun(@(label) ...
+        ~isempty(strfind(label, '[+] ocean')), treeLabels), 1); %#ok<STREMP>
+    assert(~isempty(oceanRow));
+    oceanNode = treeGroups{oceanRow};
+    [treeLabels, treeVariables, treeGroups] = ...
+        mcv.variableTreeRows(info, {dimensionNode, oceanNode});
+    nestedRow = find(cellfun(@(label) ...
+        ~isempty(strfind(label, '[+] nested')), treeLabels), 1); %#ok<STREMP>
     saltIndex = find(strcmp(paths, '/ocean/nested/salt'), 1);
-    assert(~isempty(oceanRow) && ~isempty(nestedRow));
-    assert(~isempty(strfind(treeLabels{oceanRow}, '[-] ocean'))); %#ok<STREMP>
-    assert(~isempty(strfind(treeLabels{nestedRow}, '[-] nested'))); %#ok<STREMP>
-    assert(any(treeVariables == saltIndex));
+    assert(~isempty(nestedRow));
+    nestedNode = treeGroups{nestedRow};
+    directNames = {'longitude', 'sample', 'temperature', 'x'};
+    directRows = zeros(1, numel(directNames));
+    for nameIndex = 1:numel(directNames)
+        variableIndex = find(strcmp(paths, ...
+            ['/ocean/', directNames{nameIndex}]), 1);
+        directRows(nameIndex) = find(treeVariables == variableIndex, 1);
+    end
+    assert(all(diff(directRows) > 0));
 
-    collapsedGroups = expandedGroups( ...
-        ~strcmp(expandedGroups, '/ocean/nested'));
+    expandedNodes = {dimensionNode, oceanNode, nestedNode};
+    [expandedLabels, expandedVariables, expandedPaths] = ...
+        mcv.variableTreeRows(info, expandedNodes);
+    nestedRow = find(strcmp(expandedPaths, nestedNode), 1);
+    assert(~isempty(strfind(expandedLabels{nestedRow}, '[-] nested'))); %#ok<STREMP>
+    assert(any(expandedVariables == saltIndex));
+
     [collapsedLabels, collapsedVariables, collapsedPaths] = ...
-        mcv.variableTreeRows(info, collapsedGroups);
-    nestedRow = find(strcmp(collapsedPaths, '/ocean/nested'), 1);
+        mcv.variableTreeRows(info, {dimensionNode, oceanNode});
+    nestedRow = find(strcmp(collapsedPaths, nestedNode), 1);
     assert(~isempty(strfind(collapsedLabels{nestedRow}, '[+] nested'))); %#ok<STREMP>
     assert(~any(collapsedVariables == saltIndex));
 end
@@ -486,9 +603,17 @@ function testDimensionSelection()
     [dimensions, cutDimension] = mcv.planeDimensions(mapping, 3);
     assert(isequal(dimensions, [1, 3]) && cutDimension == 2);
     fixedDimensions = setdiff(1:4, dimensions, 'stable');
-    scanDimensions = setdiff(fixedDimensions, cutDimension, 'stable');
+    temporalVariable = struct( ...
+        'Dimensions', struct('Name', {'x', 'y', 'z', 'time'}));
+    temporalDimension = mcv.findTemporalDimension([], temporalVariable);
+    availableScanDimensions = setdiff(fixedDimensions, cutDimension, 'stable');
+    scanDimensions = intersect( ...
+        temporalDimension, availableScanDimensions, 'stable');
     assert(isequal(fixedDimensions, [2, 4]));
     assert(isequal(scanDimensions, 4));
+    spatialVariable = struct( ...
+        'Dimensions', struct('Name', {'x', 'y', 'z', 'member'}));
+    assert(mcv.findTemporalDimension([], spatialVariable) == 0);
     [dimensions, cutDimension] = mcv.planeDimensions(mapping, 4);
     assert(isequal(dimensions, [2, 3]) && cutDimension == 1);
 
@@ -512,6 +637,13 @@ function testDimensionSelection()
         mcv.matchSliceDimensions(reference, target, 1, 2, [1, 1, 4]);
     assert(comparisonX == 2 && comparisonY == 1);
     assert(isequal(comparisonIndices, [1, 1, 4]));
+
+    axisInfo = syntheticAxis('time', 'Time', 'hours', 'time', 'T', 0:4);
+    [titleText, valueText, tooltipText] = ...
+        mcv.sliceControllerText('Time', axisInfo, 3, 5);
+    assert(strcmp(titleText, 'Time - time: 3/5'));
+    assert(~isempty(strfind(valueText, 'Value: 2 hours'))); %#ok<STREMP>
+    assert(~isempty(strfind(tooltipText, '3/5'))); %#ok<STREMP>
 end
 
 function testSlicePreparation()
@@ -592,6 +724,8 @@ function testNetcdfRead()
     assert(strcmp(axesInfo.x.units, 'degrees_east'));
     assert(strcmp(mcv.axisLabel(axesInfo.y), 'latitude [degrees_north]'));
     assert(strcmp(mcv.formatAttributeValue([1, 2, 3]), '[1 2 3]'));
+    assert(~isempty(strfind( ...
+        mcv.formatAttributeValue(1:21), '21 values'))); %#ok<STREMP>
 
     temperatureMapping = mcv.findSpatialDimensions(info, variableInfo);
     assert(temperatureMapping.x == 1);
@@ -659,6 +793,23 @@ function createEmptyFile(filename)
     fileId = fopen(filename, 'w');
     assert(fileId >= 0);
     fclose(fileId);
+end
+
+function variableInfo = treeVariable(name, dimensionCount)
+    if dimensionCount == 0
+        dimensions = struct([]);
+        sizes = [];
+    else
+        dimensions = repmat(struct('Name', '', 'Length', 2), ...
+            1, dimensionCount);
+        sizes = 2 * ones(1, dimensionCount);
+        for dimensionIndex = 1:dimensionCount
+            dimensions(dimensionIndex).Name = sprintf('d%d', dimensionIndex);
+        end
+    end
+    variableInfo = struct('Name', name, 'Size', sizes, ...
+        'Dimensions', dimensions, 'Attributes', struct([]), ...
+        'Path', ['/', name], 'GroupPath', '');
 end
 
 function removeFolderIfPresent(folder)

@@ -32,22 +32,23 @@ function layout = viewerLayout()
 
     layout.scanLabel = [sidebarX, 0.313, sidebarWidth, 0.026];
     layout.scanPopup = [sidebarX, 0.278, sidebarWidth, 0.032];
-    layout.scanSlider = [sidebarX, 0.253, sidebarWidth, 0.019];
+    layout.previousButton = [sidebarX, 0.248, 0.035, 0.025];
+    layout.scanSlider = [0.055, 0.250, 0.175, 0.021];
+    layout.nextButton = [0.235, 0.248, 0.035, 0.025];
+    layout.scanValueText = [sidebarX, 0.225, sidebarWidth, 0.020];
 
-    layout.firstButton = [sidebarX, 0.214, 0.045, 0.033];
-    layout.previousButton = [0.065, 0.214, 0.045, 0.033];
-    layout.playButton = [0.115, 0.214, 0.055, 0.033];
-    layout.nextButton = [0.175, 0.214, 0.045, 0.033];
-    layout.lastButton = [0.225, 0.214, 0.045, 0.033];
+    layout.firstButton = [sidebarX, 0.188, 0.065, 0.033];
+    layout.playButton = [0.085, 0.188, 0.100, 0.033];
+    layout.lastButton = [0.190, 0.188, 0.080, 0.033];
 
-    layout.colormapLabel = [sidebarX, 0.177, 0.095, 0.026];
-    layout.colormapPopup = [0.115, 0.172, 0.155, 0.036];
-    layout.autoLimits = [sidebarX, 0.135, sidebarWidth, 0.033];
-    layout.minLabel = [sidebarX, 0.099, 0.030, 0.026];
-    layout.minEdit = [0.045, 0.094, 0.085, 0.036];
-    layout.maxLabel = [0.145, 0.099, 0.035, 0.026];
-    layout.maxEdit = [0.180, 0.094, 0.090, 0.036];
-    layout.statusText = [sidebarX, 0.012, sidebarWidth, 0.070];
+    layout.colormapLabel = [sidebarX, 0.151, 0.095, 0.026];
+    layout.colormapPopup = [0.115, 0.146, 0.155, 0.036];
+    layout.autoLimits = [sidebarX, 0.109, sidebarWidth, 0.033];
+    layout.minLabel = [sidebarX, 0.073, 0.030, 0.026];
+    layout.minEdit = [0.045, 0.068, 0.085, 0.036];
+    layout.maxLabel = [0.145, 0.073, 0.035, 0.026];
+    layout.maxEdit = [0.180, 0.068, 0.090, 0.036];
+    layout.statusText = [sidebarX, 0.005, sidebarWidth, 0.055];
 
     layout.transformLabel = [mainX, 0.946, 0.082, 0.026];
     layout.transformPopup = [0.382, 0.940, 0.120, 0.038];

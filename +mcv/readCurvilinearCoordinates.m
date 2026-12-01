@@ -7,27 +7,40 @@ function [xGrid, yGrid, axesInfo, found] = readCurvilinearCoordinates( ...
     axesInfo = struct('x', [], 'y', []);
     found = false;
     if xDimension == 0 || yDimension == 0, return; end
+    xName = variableInfo.Dimensions(xDimension).Name;
+    yName = variableInfo.Dimensions(yDimension).Name;
     coordinatesAttribute = mcv.getAttribute(variableInfo, 'coordinates', '');
-    if ~ischar(coordinatesAttribute) || isempty(strtrim(coordinatesAttribute))
-        return;
+    if ischar(coordinatesAttribute) && ~isempty(strtrim(coordinatesAttribute))
+        tokens = regexp(strtrim(coordinatesAttribute), '\s+', 'split');
+    else
+        tokens = {};
     end
-    tokens = regexp(strtrim(coordinatesAttribute), '\s+', 'split');
     longitudeInfo = struct([]);
     latitudeInfo = struct([]);
     for tokenIndex = 1:numel(tokens)
         candidate = mcv.findNamedVariable( ...
             datasetInfo, tokens{tokenIndex}, variableInfo);
-        if isempty(candidate), continue; end
+        if isempty(candidate) || ~coversGrid(candidate, xName, yName)
+            continue;
+        end
         if isLongitude(candidate)
             longitudeInfo = candidate;
         elseif isLatitude(candidate)
             latitudeInfo = candidate;
         end
     end
+    if isempty(longitudeInfo)
+        longitudeInfo = findGridByName(datasetInfo, ...
+            {'lon', 'longitude', 'xlon', 'xlong'}, ...
+            variableInfo, xName, yName);
+    end
+    if isempty(latitudeInfo)
+        latitudeInfo = findGridByName(datasetInfo, ...
+            {'lat', 'latitude', 'xlat'}, ...
+            variableInfo, xName, yName);
+    end
     if isempty(longitudeInfo) || isempty(latitudeInfo), return; end
 
-    xName = variableInfo.Dimensions(xDimension).Name;
-    yName = variableInfo.Dimensions(yDimension).Name;
     [xGrid, validX] = readGrid(source, longitudeInfo, ...
         variableInfo, xName, yName, indices);
     [yGrid, validY] = readGrid(source, latitudeInfo, ...
@@ -40,6 +53,47 @@ function [xGrid, yGrid, axesInfo, found] = readCurvilinearCoordinates( ...
     axesInfo.x = coordinateAxisInfo(longitudeInfo, xGrid, 'longitude');
     axesInfo.y = coordinateAxisInfo(latitudeInfo, yGrid, 'latitude');
     found = true;
+end
+
+function variableInfo = findGridByName( ...
+        datasetInfo, names, contextVariable, xName, yName)
+    variableInfo = struct([]);
+    if isempty(datasetInfo.Variables)
+        return;
+    end
+    contextPath = '';
+    if isfield(contextVariable, 'GroupPath')
+        contextPath = contextVariable.GroupPath;
+    end
+    variables = datasetInfo.Variables;
+    for pass = 1:2
+        for nameIndex = 1:numel(names)
+            for variableIndex = 1:numel(variables)
+                candidate = variables(variableIndex);
+                if ~strcmpi(candidate.Name, names{nameIndex}) || ...
+                        ~coversGrid(candidate, xName, yName)
+                    continue;
+                end
+                sameGroup = isempty(contextPath);
+                if isfield(candidate, 'GroupPath')
+                    sameGroup = strcmp(candidate.GroupPath, contextPath);
+                end
+                if (pass == 1 && sameGroup) || (pass == 2 && ~sameGroup)
+                    variableInfo = candidate;
+                    return;
+                end
+            end
+        end
+    end
+end
+
+function result = coversGrid(variableInfo, xName, yName)
+    result = false;
+    if ~isfield(variableInfo, 'Dimensions') || isempty(variableInfo.Dimensions)
+        return;
+    end
+    names = {variableInfo.Dimensions.Name};
+    result = any(strcmp(names, xName)) && any(strcmp(names, yName));
 end
 
 function [grid, valid] = readGrid(source, coordinateInfo, ...
@@ -88,7 +142,7 @@ function result = isLongitude(info)
     units = asText(mcv.getAttribute(info, 'units', ''));
     result = strcmpi(standardName, 'longitude') || ...
         ~isempty(strfind(lower(units), 'degrees_east')) || ... %#ok<STREMP>
-        any(strcmpi(info.Name, {'lon', 'longitude'}));
+        any(strcmpi(info.Name, {'lon', 'longitude', 'xlon', 'xlong'}));
 end
 
 function result = isLatitude(info)
@@ -96,7 +150,7 @@ function result = isLatitude(info)
     units = asText(mcv.getAttribute(info, 'units', ''));
     result = strcmpi(standardName, 'latitude') || ...
         ~isempty(strfind(lower(units), 'degrees_north')) || ... %#ok<STREMP>
-        any(strcmpi(info.Name, {'lat', 'latitude'}));
+        any(strcmpi(info.Name, {'lat', 'latitude', 'xlat'}));
 end
 
 function value = asText(value)

@@ -2,10 +2,10 @@ function figureHandle = showAttributes(datasetInfo, variableInfo)
 %SHOWATTRIBUTES Mostra attributi globali, variabile e coordinate.
 
     if nargin < 2, variableInfo = struct([]); end
-    scopes = {'Globali'};
+    scopes = {'Global'};
     attributeSets = {datasetInfo.Attributes};
     if ~isempty(variableInfo)
-        scopes{end + 1} = sprintf('Variabile: %s', variableInfo.Name);
+        scopes{end + 1} = sprintf('Variable: %s', variableInfo.Name);
         attributeSets{end + 1} = variableInfo.Attributes;
     end
     if ~isempty(variableInfo) && isfield(variableInfo, 'Dimensions')
@@ -14,13 +14,13 @@ function figureHandle = showAttributes(datasetInfo, variableInfo)
             coordinateInfo = mcv.findCoordinateVariable( ...
                 datasetInfo, dimensionName, variableInfo);
             if ~isempty(coordinateInfo)
-                scopes{end + 1} = sprintf('Coordinata: %s', dimensionName); %#ok<AGROW>
+                scopes{end + 1} = sprintf('Coordinate: %s', dimensionName); %#ok<AGROW>
                 attributeSets{end + 1} = coordinateInfo.Attributes; %#ok<AGROW>
             end
         end
     end
 
-    figureHandle = figure('Name', 'MCVIEW - Attributi NetCDF', ...
+    figureHandle = figure('Name', 'MCVIEW - NetCDF attributes', ...
         'NumberTitle', 'off', 'MenuBar', 'none', 'ToolBar', 'none', ...
         'Color', [0.94, 0.94, 0.94], 'Units', 'normalized', ...
         'Position', [0.20, 0.18, 0.60, 0.60]);
@@ -29,14 +29,14 @@ function figureHandle = showAttributes(datasetInfo, variableInfo)
         'BackgroundColor', [1, 1, 1], 'Callback', @updateTable);
     tableHandle = uitable('Parent', figureHandle, 'Units', 'normalized', ...
         'Position', [0.025, 0.055, 0.95, 0.84], ...
-        'ColumnName', {'Nome', 'Valore', 'Tipo'}, ...
+        'ColumnName', {'Name', 'Value', 'Type'}, ...
         'ColumnWidth', {170, 430, 100}, 'RowName', []);
     updateTable(popup, []);
 
     function updateTable(source, ~)
         attributes = attributeSets{get(source, 'Value')};
         if isempty(attributes)
-            rows = {'(nessun attributo)', '', ''};
+            rows = {'(no attributes)', '', ''};
         else
             rows = cell(numel(attributes), 3);
             for attributeIndex = 1:numel(attributes)

@@ -5,7 +5,7 @@ function indices = parseIndexSelection(expression, maximum)
     if ~(isnumeric(maximum) && isscalar(maximum) && isfinite(maximum) && ...
             maximum >= 1 && maximum == floor(maximum))
         error('mcview:InvalidIndexLimit', ...
-            'La lunghezza della dimensione deve essere un intero positivo.');
+            'The dimension length must be a positive integer.');
     end
     if iscell(expression), expression = expression{1}; end
     if exist('isstring', 'builtin') ~= 0 && isstring(expression)
@@ -13,7 +13,7 @@ function indices = parseIndexSelection(expression, maximum)
     end
     if ~ischar(expression)
         error('mcview:InvalidIndexSelection', ...
-            'Gli indici devono essere specificati come testo.');
+            'Indices must be provided as text.');
     end
     expression = strtrim(expression);
     if strcmpi(expression, 'all') || strcmp(expression, ':')
@@ -25,7 +25,7 @@ function indices = parseIndexSelection(expression, maximum)
     end
     if isempty(expression)
         error('mcview:InvalidIndexSelection', ...
-            'Specificare almeno un indice.');
+            'Specify at least one index.');
     end
 
     tokens = regexp(expression, '[,;\s]+', 'split');
@@ -50,22 +50,22 @@ function indices = parseIndexSelection(expression, maximum)
             last = parseInteger(parts{3});
             if step == 0
                 error('mcview:InvalidIndexSelection', ...
-                    'Il passo di un intervallo non puo essere zero.');
+                    'The step of a range cannot be zero.');
             end
             values = first:step:last;
             if isempty(values)
                 error('mcview:InvalidIndexSelection', ...
-                    'L''intervallo %s non produce indici.', token);
+                    'Range %s produces no indices.', token);
             end
         else
             error('mcview:InvalidIndexSelection', ...
-                'Espressione di indici non valida: %s', token);
+                'Invalid index expression: %s', token);
         end
         indices = [indices, values]; %#ok<AGROW>
     end
     if isempty(indices) || any(indices < 1 | indices > maximum)
         error('mcview:InvalidIndexSelection', ...
-            'Gli indici devono essere compresi tra 1 e %d.', maximum);
+            'Indices must be between 1 and %d.', maximum);
     end
     indices = uniqueStable(indices);
 end
@@ -74,7 +74,7 @@ function value = parseInteger(text)
     value = str2double(strtrim(text));
     if ~(isscalar(value) && isfinite(value) && value == floor(value))
         error('mcview:InvalidIndexSelection', ...
-            'Indice non valido: %s', text);
+            'Invalid index: %s', text);
     end
 end
 

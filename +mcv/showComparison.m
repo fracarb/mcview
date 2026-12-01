@@ -2,7 +2,7 @@ function figureHandle = showComparison(primary, secondary, operation)
 %SHOWCOMPARISON Visualizza due slice oppure differenza/rapporto.
 
     validateCoordinates(primary, secondary);
-    figureHandle = figure('Name', 'MCVIEW - Confronto', ...
+    figureHandle = figure('Name', 'MCVIEW - Comparison', ...
         'NumberTitle', 'off', 'Color', [0.94, 0.94, 0.94], ...
         'Units', 'normalized', 'Position', [0.10, 0.12, 0.80, 0.72]);
 
@@ -14,7 +14,7 @@ function figureHandle = showComparison(primary, secondary, operation)
     else
         if ~isequal(size(primary.data), size(secondary.data))
             error('mcview:IncompatibleComparison', ...
-                'Le slice devono avere la stessa forma per differenza o rapporto.');
+                'Slices must have the same shape for difference or ratio.');
         end
         result = primary;
         if strcmp(operation, 'difference')
@@ -75,7 +75,7 @@ function validateCoordinates(primary, secondary)
     if ~sameCoordinate(primary.x, secondary.x) || ...
             ~sameCoordinate(primary.y, secondary.y)
         error('mcview:IncompatibleComparison', ...
-            'Le coordinate delle due slice non coincidono.');
+            'The coordinates of the two slices do not match.');
     end
 end
 

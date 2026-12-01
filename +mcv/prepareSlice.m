@@ -20,7 +20,7 @@ function data = prepareSlice(rawData, count, xDimension, yDimension)
     remaining = setdiff(1:dimensionCount, plotDimensions, 'stable');
     if any(count(remaining) ~= 1)
         error('mcview:SliceNotReduced', ...
-            'Le dimensioni non visualizzate devono avere count uguale a 1.');
+            'Non-displayed dimensions must have a count of 1.');
     end
     order = [plotDimensions, remaining];
     if ~isempty(order) && numel(order) > 1

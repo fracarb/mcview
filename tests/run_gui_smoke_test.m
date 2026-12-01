@@ -51,12 +51,22 @@ function run_gui_smoke_test()
     assert(isequal(viewerState.geoOptions.coastColor, [0.90, 0.10, 0.10]));
 
     variableList = findobj(viewer, 'Style', 'listbox');
-    set(variableList, 'Value', 2);
     callback = get(variableList, 'Callback');
+    treeLabels = get(variableList, 'String');
+    categoryRow = find(cellfun(@(label) ...
+        ~isempty(strfind(label, '3D variables')), treeLabels), 1); %#ok<STREMP>
+    assert(~isempty(categoryRow));
+    set(variableList, 'Value', categoryRow);
+    feval(callback, variableList, []);
+    viewerState = guidata(viewer);
+    fieldIndex = find(strcmp({viewerState.info.Variables.Name}, 'field'), 1);
+    fieldRow = find(viewerState.variableTreeVariableIndices == fieldIndex, 1);
+    assert(~isempty(fieldRow));
+    set(variableList, 'Value', fieldRow);
     feval(callback, variableList, []);
     drawnow();
     viewerState = guidata(viewer);
-    assert(viewerState.variableIndex == 1);
+    assert(viewerState.variableIndex == fieldIndex);
     assert(~isempty(get(viewerAxes(1), 'Children')));
     assert(strcmp(get(viewerAxes(1), 'YDir'), 'normal'));
     assert(isempty(get(get(viewerAxes(1), 'Title'), 'String')));
@@ -78,9 +88,9 @@ function run_gui_smoke_test()
     assert(isscalar(findobj(viewer, 'Tag', 'mcviewScanSlider')));
     exportButton = findobj(viewer, 'Tag', 'mcviewExport');
     assert(isscalar(exportButton));
-    assert(strcmp(get(exportButton, 'String'), 'Esporta...'));
+    assert(strcmp(get(exportButton, 'String'), 'Export...'));
     close(viewer);
-    fprintf('MCVIEW: smoke test grafico completato.\n');
+    fprintf('MCVIEW: graphical smoke test completed.\n');
 end
 
 function closeIfPresent(handle)

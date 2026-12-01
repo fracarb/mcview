@@ -94,6 +94,6 @@ function checkProgress(callback, current, total)
     if isempty(callback), return; end
     keepGoing = callback(current, total);
     if ~keepGoing
-        error('mcview:Cancelled', 'Operazione annullata.');
+        error('mcview:Cancelled', 'Operation cancelled.');
     end
 end

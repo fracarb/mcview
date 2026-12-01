@@ -6,7 +6,7 @@ function import_natural_earth_coastline(outputFile, varargin)
 
     if nargin < 2
         error('mcview:MissingCoastlineSource', ...
-            'Specificare almeno uno shapefile Natural Earth.');
+            'Specify at least one Natural Earth shapefile.');
     end
 
     longitudeParts = cell(1, numel(varargin));
@@ -45,7 +45,7 @@ function import_natural_earth_coastline(outputFile, varargin)
     else
         save(outputFile, 'longitude', 'latitude', 'metadata', '-v7');
     end
-    fprintf('Salvati %d vertici Natural Earth in %s\n', ...
+    fprintf('Saved %d Natural Earth vertices to %s\n', ...
         numel(longitude), outputFile);
 end
 
@@ -53,14 +53,14 @@ function [longitude, latitude] = readPolylineShapefile(filename)
     fileId = fopen(filename, 'rb');
     if fileId < 0
         error('mcview:CoastlineOpenFailed', ...
-            'Impossibile aprire lo shapefile: %s', filename);
+            'Unable to open shapefile: %s', filename);
     end
     cleanup = onCleanup(@() fclose(fileId)); %#ok<NASGU>
 
     fileCode = fread(fileId, 1, 'int32', 0, 'ieee-be');
     if isempty(fileCode) || fileCode ~= 9994
         error('mcview:InvalidShapefile', ...
-            'Header shapefile non valido: %s', filename);
+            'Invalid shapefile header: %s', filename);
     end
     fseek(fileId, 100, 'bof');
     longitudeParts = {};
@@ -79,7 +79,7 @@ function [longitude, latitude] = readPolylineShapefile(filename)
         end
         if shapeType ~= 3 && shapeType ~= 5
             error('mcview:UnsupportedShapefile', ...
-                'Tipo geometrico %d non supportato in %s.', shapeType, filename);
+                'Unsupported geometry type %d in %s.', shapeType, filename);
         end
 
         fread(fileId, 4, 'double', 0, 'ieee-le'); % bounding box
