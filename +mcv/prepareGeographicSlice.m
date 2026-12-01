@@ -4,6 +4,7 @@ function [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
 
     geoInfo = struct('isGeographic', false, 'projection', 'equirectangular', ...
         'axesSwapped', false, 'latitudeValues', [], 'projectedLatitude', [], ...
+        'xLimits', [], 'yLimits', [], ...
         'xOrder', 1:max(1, size(data, 1)), ...
         'yOrder', 1:max(1, size(data, 2)), ...
         'longitudeOrder', 1:max(1, size(data, 1)), ...
@@ -71,9 +72,25 @@ function [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
         geoInfo.longitudeOrder = geoInfo.xOrder;
         geoInfo.latitudeOrder = geoInfo.yOrder;
     end
+    geoInfo.xLimits = finiteCoordinateLimits(xCoordinate);
+    geoInfo.yLimits = finiteCoordinateLimits(yCoordinate);
 end
 
 function projected = mercatorLatitude(latitude)
     latitude = max(-85, min(85, latitude));
     projected = (180 / pi) .* log(tan(pi / 4 + latitude .* pi / 360));
+end
+
+function limits = finiteCoordinateLimits(coordinate)
+    values = double(coordinate(:));
+    values = values(isfinite(values));
+    if isempty(values)
+        limits = [];
+        return;
+    end
+    limits = [min(values), max(values)];
+    if limits(1) == limits(2)
+        padding = max(1, abs(limits(1)) * 0.01);
+        limits = limits + [-padding, padding];
+    end
 end

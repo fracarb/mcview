@@ -308,6 +308,8 @@ function testRangeAndGeography()
     assert(isequal(wrappedLongitude, [-180, -90, 0, 90]));
     assert(isequal(wrappedData, data([3, 4, 1, 2], :)));
     assert(isequal(projectedLatitude, latitude));
+    assert(isequal(geoInfo.xLimits, [-180, 90]));
+    assert(isequal(geoInfo.yLimits, [-45, 45]));
 
     swappedAxes.x = axesInfo.y;
     swappedAxes.y = axesInfo.x;
@@ -321,6 +323,8 @@ function testRangeAndGeography()
     assert(isequal(swappedData, data([3, 4, 1, 2], :)'));
     assert(isequal(swappedGeo.xOrder, 1:2));
     assert(isequal(swappedGeo.yOrder, [3, 4, 1, 2]));
+    assert(isequal(swappedGeo.xLimits, [-45, 45]));
+    assert(isequal(swappedGeo.yLimits, [-180, 90]));
 
     [coastX, coastY] = mcv.prepareCoastline( ...
         [10; 20], [30; 40], swappedGeo, swappedLongitude, true);
@@ -332,6 +336,8 @@ function testRangeAndGeography()
         mcv.prepareGeographicSlice(data, longitude, latitude, axesInfo, options);
     assert(strcmp(geoInfo.projection, 'mercator'));
     assert(abs(mercatorLatitude(1) + mercatorLatitude(2)) < 1e-10);
+    assert(max(abs(geoInfo.yLimits - ...
+        [mercatorLatitude(1), mercatorLatitude(2)])) < 1e-10);
     [~, swappedMercatorLatitude, ~, ~, swappedMercatorGeo] = ...
         mcv.prepareGeographicSlice(data', latitude, longitude, ...
         swappedAxes, options);

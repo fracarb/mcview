@@ -213,6 +213,7 @@ function figureHandle = createViewer(environment, initialFilename)
         'Callback', @(~, ~) stepFrame(-1, false));
     handles.playButton = uicontrol(figureHandle, ...
         'Style', 'pushbutton', 'String', 'Play', 'Enable', 'off', ...
+        'Tag', 'mcviewPlay', ...
         'Units', 'normalized', 'Position', layout.playButton, ...
         'TooltipString', 'Start or stop animation', 'Callback', @onPlay);
     handles.nextButton = uicontrol(figureHandle, ...
@@ -1583,7 +1584,7 @@ function figureHandle = createViewer(environment, initialFilename)
             return;
         end
         grid(handles.axes, 'on');
-        axis(handles.axes, 'tight');
+        applyGeographicLimits(current.geoInfo);
         if strcmp(current.geoInfo.projection, 'mercator')
             latitude = current.geoInfo.latitudeValues;
             projected = current.geoInfo.projectedLatitude;
@@ -1601,8 +1602,6 @@ function figureHandle = createViewer(environment, initialFilename)
             end
         end
         if current.geoOptions.showCoast
-            xLimits = xlim(handles.axes);
-            yLimits = ylim(handles.axes);
             [coastLongitude, coastLatitude] = mcv.coastlineData( ...
                 current.geoInfo.projection);
             if current.geoInfo.axesSwapped
@@ -1622,8 +1621,20 @@ function figureHandle = createViewer(environment, initialFilename)
             catch
             end
             hold(handles.axes, 'off');
-            xlim(handles.axes, xLimits);
-            ylim(handles.axes, yLimits);
+        end
+        applyGeographicLimits(current.geoInfo);
+    end
+
+    function applyGeographicLimits(geoInfo)
+        if isfield(geoInfo, 'xLimits') && numel(geoInfo.xLimits) == 2 && ...
+                all(isfinite(geoInfo.xLimits)) && ...
+                geoInfo.xLimits(1) < geoInfo.xLimits(2)
+            xlim(handles.axes, geoInfo.xLimits);
+        end
+        if isfield(geoInfo, 'yLimits') && numel(geoInfo.yLimits) == 2 && ...
+                all(isfinite(geoInfo.yLimits)) && ...
+                geoInfo.yLimits(1) < geoInfo.yLimits(2)
+            ylim(handles.axes, geoInfo.yLimits);
         end
     end
 
