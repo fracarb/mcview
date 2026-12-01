@@ -55,8 +55,12 @@ function figureHandle = createViewer(environment, initialFilename)
         'Checked', 'on', 'Callback', @onToggleCoast);
     handles.wrapItem = uimenu(handles.mapMenu, 'Label', 'Longitude -180..180', ...
         'Checked', 'on', 'Callback', @onToggleLongitudeWrap);
+    handles.autoProjectionItem = uimenu(handles.mapMenu, ...
+        'Label', 'Automatic/native projection', 'Separator', 'on', ...
+        'Checked', 'on', ...
+        'Callback', @(source, ~) onProjection(source, 'auto'));
     handles.equirectangularItem = uimenu(handles.mapMenu, ...
-        'Label', 'Longitude/latitude projection', 'Separator', 'on', 'Checked', 'on', ...
+        'Label', 'Longitude/latitude projection', 'Checked', 'off', ...
         'Callback', @(source, ~) onProjection(source, 'equirectangular'));
     handles.mercatorItem = uimenu(handles.mapMenu, 'Label', 'Mercator projection', ...
         'Checked', 'off', 'Callback', @(source, ~) onProjection(source, 'mercator'));
@@ -304,7 +308,8 @@ function figureHandle = createViewer(environment, initialFilename)
         'Units', 'normalized', 'Position', layout.showCoast, ...
         'TooltipString', 'Show or hide Natural Earth coastlines', ...
         'Callback', @onCoastCheckbox, 'BackgroundColor', background);
-    uicontrol(figureHandle, 'Style', 'text', 'String', 'Coast color', ...
+    handles.coastColorLabel = uicontrol(figureHandle, ...
+        'Style', 'text', 'String', 'Coast color', ...
         'Units', 'normalized', 'Position', layout.coastColorLabel, ...
         'HorizontalAlignment', 'left', 'BackgroundColor', background);
     handles.coastColorPopup = uicontrol(figureHandle, ...
@@ -366,7 +371,7 @@ function figureHandle = createViewer(environment, initialFilename)
     state.rangeCacheValues = {};
     state.geoOptions = struct('showCoast', true, ...
         'coastColor', mcv.coastlineColor('Black'), ...
-        'wrapLongitude', true, 'projection', 'equirectangular');
+        'wrapLongitude', true, 'projection', 'auto');
     state.geoInfo = struct('isGeographic', false);
     state.maxDisplayPixels = 750000;
     state.displaySampling = struct('xIndices', [], 'yIndices', [], ...
@@ -604,6 +609,7 @@ function figureHandle = createViewer(environment, initialFilename)
         set(handles.profileButton, 'Enable', 'off');
         set(handles.compareButton, 'Enable', 'off');
         set(handles.detailsText, 'String', '');
+        updateMapControlAvailability(struct('canShowCoast', false));
         showEmptyAxes('Select a variable from the left panel.');
     end
 
@@ -619,7 +625,8 @@ function figureHandle = createViewer(environment, initialFilename)
         end
         set(handles.axes, 'Visible', 'on', 'Box', 'on', ...
             'XLim', [0, 1], 'YLim', [0, 1], ...
-            'XScale', 'linear', 'YScale', 'linear', 'YDir', 'normal');
+            'XScale', 'linear', 'YScale', 'linear', 'YDir', 'normal', ...
+            'DataAspectRatioMode', 'auto');
         xlabel(handles.axes, '');
         ylabel(handles.axes, '');
         title(handles.axes, '');
@@ -1076,6 +1083,7 @@ function figureHandle = createViewer(environment, initialFilename)
     end
 
     function onProjection(source, projection)
+        set(handles.autoProjectionItem, 'Checked', 'off');
         set(handles.equirectangularItem, 'Checked', 'off');
         set(handles.mercatorItem, 'Checked', 'off');
         set(source, 'Checked', 'on');
@@ -1083,6 +1091,16 @@ function figureHandle = createViewer(environment, initialFilename)
         current.geoOptions.projection = projection;
         guidata(figureHandle, current);
         renderSelection();
+    end
+
+    function updateMapControlAvailability(geoInfo)
+        canShowCoast = isfield(geoInfo, 'canShowCoast') && ...
+            geoInfo.canShowCoast;
+        enabled = onOff(canShowCoast);
+        set(handles.showCoast, 'Enable', enabled);
+        set(handles.coastColorLabel, 'Enable', enabled);
+        set(handles.coastColorPopup, 'Enable', enabled);
+        set(handles.coastItem, 'Enable', enabled);
     end
 
     function onPixelLimit(source, maximumPixels)
@@ -1354,7 +1372,7 @@ function figureHandle = createViewer(environment, initialFilename)
             rawData = data;
             [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
                 mcv.prepareGeographicSlice(data, xCoordinate, yCoordinate, ...
-                axesInfo, current.geoOptions);
+                axesInfo, current.geoOptions, current.info, variableInfo);
             [data, xCoordinate, yCoordinate, sampling] = mcv.downsampleSlice( ...
                 data, xCoordinate, yCoordinate, current.maxDisplayPixels);
             if sampling.wasDownsampled
@@ -1411,6 +1429,7 @@ function figureHandle = createViewer(environment, initialFilename)
             current.clickedPoint = [];
             current.clickedPointLabel = '';
             guidata(figureHandle, current);
+            updateMapControlAvailability(geoInfo);
             set(handles.profileButton, 'Enable', 'off');
             drawData(variableInfo, data, xCoordinate, yCoordinate, axesInfo);
             describeSelection(variableInfo, rawData, selection);
@@ -1576,35 +1595,34 @@ function figureHandle = createViewer(environment, initialFilename)
 
     function applyGeographicDecoration()
         oldCoast = findall(handles.axes, 'Tag', 'mcviewCoastline');
-        if ~isempty(oldCoast)
-            delete(oldCoast);
-        end
         current = guidata(figureHandle);
+        canShowCoast = isfield(current.geoInfo, 'canShowCoast') && ...
+            current.geoInfo.canShowCoast;
+        keepOldCoast = current.isPlaying && current.geoOptions.showCoast && ...
+            canShowCoast && numel(oldCoast) == 1 && ishandle(oldCoast(1));
+        if ~keepOldCoast && ~isempty(oldCoast)
+            delete(oldCoast);
+            oldCoast = [];
+        end
         if ~isfield(current.geoInfo, 'isGeographic') || ~current.geoInfo.isGeographic
+            set(handles.axes, 'DataAspectRatioMode', 'auto');
             return;
+        end
+        if isfield(current.geoInfo, 'preserveAspect') && ...
+                current.geoInfo.preserveAspect
+            set(handles.axes, 'DataAspectRatio', [1, 1, 1], ...
+                'DataAspectRatioMode', 'manual');
+        else
+            set(handles.axes, 'DataAspectRatioMode', 'auto');
         end
         grid(handles.axes, 'on');
         applyGeographicLimits(current.geoInfo);
-        if strcmp(current.geoInfo.projection, 'mercator')
-            latitude = current.geoInfo.latitudeValues;
-            projected = current.geoInfo.projectedLatitude;
-            if ~isempty(latitude) && isvector(latitude)
-                tickIndices = unique(round(linspace(1, numel(latitude), min(7, numel(latitude)))));
-                tickLabels = arrayfun(@(value) sprintf('%.4g', value), ...
-                    latitude(tickIndices), 'UniformOutput', false);
-                if current.geoInfo.axesSwapped
-                    set(handles.axes, 'XTick', projected(tickIndices), ...
-                        'XTickLabel', tickLabels);
-                else
-                    set(handles.axes, 'YTick', projected(tickIndices), ...
-                        'YTickLabel', tickLabels);
-                end
-            end
-        end
-        if current.geoOptions.showCoast
-            [coastLongitude, coastLatitude] = mcv.coastlineData( ...
-                current.geoInfo.projection);
-            if current.geoInfo.axesSwapped
+        if current.geoOptions.showCoast && canShowCoast && isempty(oldCoast)
+            [coastLongitude, coastLatitude] = mcv.coastlineData();
+            if isfield(current.geoInfo, 'longitudeValues') && ...
+                    ~isempty(current.geoInfo.longitudeValues)
+                longitudeCoordinate = current.geoInfo.longitudeValues;
+            elseif current.geoInfo.axesSwapped
                 longitudeCoordinate = current.yCoordinate;
             else
                 longitudeCoordinate = current.xCoordinate;

@@ -65,10 +65,18 @@ MCVIEW currently provides:
 - longitude/latitude maps, 2D curvilinear grids, and dateline handling;
 - WRF curvilinear grids discovered automatically from `XLAT` and
   `XLON`/`XLONG`, even without a CF `coordinates` attribute;
+- automatic native map projections from CF `grid_mapping` metadata or WRF
+  `MAP_PROJ` attributes, including Lambert conformal, Mercator, polar
+  stereographic, and rotated longitude/latitude grids;
+- rectangular WRF-domain rendering with coastlines transformed by exactly the
+  same projection as the model field, without requiring Mapping Toolbox;
+- safe map fallbacks: regular longitude/latitude grids are drawn directly,
+  while metric Cartesian grids with no projection metadata retain their native
+  axes and disable coastlines instead of guessing a georeference;
 - automatic X=longitude and Y=latitude selection from CF metadata, including
   datasets whose dimensions are declared as `lat, lon`;
-- longitude/latitude and Mercator views with Natural Earth 1:10m coastlines,
-  including small islands, without requiring the Mapping Toolbox;
+- automatic/native, longitude/latitude, and manual Mercator views with Natural
+  Earth 1:10m coastlines, including small islands;
 - optional coastline display and selectable coastline colors;
 - PNG export and direct export of the current slice, selected snapshots, or a
   complete variable to the MATLAB/Octave base workspace;
@@ -147,7 +155,8 @@ run_tests
 
 The tests generate small temporary NetCDF datasets and cover runtime detection,
 coordinates, classic NetCDF files, nested NetCDF4 groups, CF axis selection,
-dimension ordering, 3D planes, non-Gregorian calendars, coastlines,
+dimension ordering, 3D planes, non-Gregorian calendars, CF/WRF projections,
+map fallbacks, coastlines,
 multi-file time concatenation, and virtual 3D volumes built from 2D files.
 
 Run the graphical smoke test when a graphics backend is available:
@@ -176,6 +185,8 @@ batch licensing token.
 - `+mcv/decodeCFTime.m`: Gregorian and non-Gregorian CF calendars;
 - `+mcv/computeVariableRange.m`: global ranges and fast sampling;
 - `+mcv/prepareGeographicSlice.m`: dateline handling and map projection;
+- `+mcv/detectMapProjection.m`: CF and WRF projection discovery;
+- `+mcv/projectMapCoordinates.m`: toolbox-free spherical map transforms;
 - `+mcv/coastlineData.m`: Natural Earth coastline loading;
 - `data/natural_earth_10m_coastline.mat`: portable 1:10m coastline data;
 - `tools/import_natural_earth_coastline.m`: toolbox-free shapefile importer;
@@ -189,7 +200,7 @@ batch licensing token.
 
 Planned milestones include:
 
-1. additional map projections;
+1. additional CF projections and geographic tick/grid labels;
 2. animation video export and extended playback controls;
 3. plot recipes, multi-profile workflows, and transects;
 4. native asynchronous reading where supported by the runtime;

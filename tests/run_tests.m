@@ -23,6 +23,7 @@ function run_tests()
     testNetcdfGroups();
     testCurvilinearCoordinates();
     testWRFCoordinates();
+    testMapProjectionsAndFallbacks();
     testMultiFileConcatenation();
     testMultiFile2DStack();
     testTemporalComparison();
@@ -277,6 +278,168 @@ function testWRFCoordinates()
     [~, ~, ~, ~, geoInfo] = mcv.prepareGeographicSlice( ...
         data, xGrid, yGrid, axesInfo, options);
     assert(geoInfo.isGeographic);
+end
+
+function testMapProjectionsAndFallbacks()
+    wrfAttributes = struct('Name', ...
+        {'MAP_PROJ', 'TRUELAT1', 'TRUELAT2', 'STAND_LON', ...
+        'MOAD_CEN_LAT', 'POLE_LAT', 'POLE_LON'}, ...
+        'Value', {1, 30, 60, 10, 40, 90, 0});
+    wrfInfo = struct('Attributes', wrfAttributes, 'Variables', struct([]));
+    lambert = mcv.detectMapProjection(wrfInfo, struct([]));
+    lambertInfo = wrfInfo;
+    assert(strcmp(lambert.kind, 'lambert_conformal_conic'));
+    assert(strcmp(lambert.source, 'wrf'));
+    [originX, originY] = mcv.projectMapCoordinates(10, 40, lambert);
+    assert(abs(originX) < 1e-8 && abs(originY) < 1e-8);
+
+    nativeProjectionX = [-200000, 0, 200000];
+    nativeProjectionY = [-100000, 100000];
+    [projectionXGrid, projectionYGrid] = ndgrid( ...
+        nativeProjectionX, nativeProjectionY);
+    [wrfLongitude, wrfLatitude] = inverseLambertForTest( ...
+        projectionXGrid, projectionYGrid, lambert);
+    wrfAxes.x = syntheticAxis('XLONG', 'Longitude', 'degrees_east', ...
+        'longitude', 'X', wrfLongitude);
+    wrfAxes.y = syntheticAxis('XLAT', 'Latitude', 'degrees_north', ...
+        'latitude', 'Y', wrfLatitude);
+    autoOptions = struct('projection', 'auto', ...
+        'wrapLongitude', true, 'showCoast', true);
+    [~, rectangularX, rectangularY, ~, rectangularGeo] = ...
+        mcv.prepareGeographicSlice(zeros(3, 2), wrfLongitude, wrfLatitude, ...
+        wrfAxes, autoOptions, lambertInfo, struct('Attributes', struct([])));
+    assert(isvector(rectangularX) && isvector(rectangularY));
+    assert(max(abs(rectangularX(:)' - nativeProjectionX ./ 1000)) < 1e-8);
+    assert(max(abs(rectangularY(:)' - nativeProjectionY ./ 1000)) < 1e-8);
+    assert(rectangularGeo.preserveAspect && rectangularGeo.canShowCoast);
+
+    wrfInfo.Attributes(1).Value = 3;
+    mercator = mcv.detectMapProjection(wrfInfo, struct([]));
+    assert(strcmp(mercator.kind, 'mercator'));
+    [originX, originY] = mcv.projectMapCoordinates(10, 0, mercator);
+    assert(abs(originX) < 1e-8 && abs(originY) < 1e-8);
+
+    wrfInfo.Attributes(1).Value = 2;
+    polar = mcv.detectMapProjection(wrfInfo, struct([]));
+    assert(strcmp(polar.kind, 'polar_stereographic'));
+    [poleX, poleY] = mcv.projectMapCoordinates(10, 90, polar);
+    assert(abs(poleX) < 1 && abs(poleY) < 1);
+
+    wrfInfo.Attributes(1).Value = 6;
+    regularWRF = mcv.detectMapProjection(wrfInfo, struct([]));
+    assert(strcmp(regularWRF.kind, 'latitude_longitude'));
+    wrfInfo.Attributes(1).Value = 0;
+    regularWRF = mcv.detectMapProjection(wrfInfo, struct([]));
+    assert(strcmp(regularWRF.kind, 'latitude_longitude'));
+
+    mappingAttributes = struct('Name', ...
+        {'grid_mapping_name', 'standard_parallel', ...
+        'longitude_of_central_meridian', ...
+        'latitude_of_projection_origin', 'earth_radius'}, ...
+        'Value', {'lambert_conformal_conic', [30, 60], 10, 40, 6370000});
+    mappingVariable = projectionTestVariable('crs', struct([]), mappingAttributes);
+    fieldAttributes = struct('Name', 'grid_mapping', 'Value', 'crs');
+    fieldVariable = projectionTestVariable('field', struct([]), fieldAttributes);
+    cfInfo = struct('Attributes', struct([]), ...
+        'Variables', [mappingVariable, fieldVariable]);
+    cfProjection = mcv.detectMapProjection(cfInfo, fieldVariable);
+    assert(strcmp(cfProjection.source, 'cf'));
+    assert(strcmp(cfProjection.kind, 'lambert_conformal_conic'));
+
+    rotatedAttributes = struct('Name', ...
+        {'grid_mapping_name', 'grid_north_pole_latitude', ...
+        'grid_north_pole_longitude', 'north_pole_grid_longitude'}, ...
+        'Value', {'rotated_latitude_longitude', 90, 180, 0});
+    rotatedVariable = projectionTestVariable( ...
+        'rotated_crs', struct([]), rotatedAttributes);
+    rotatedField = projectionTestVariable('rotated_field', struct([]), ...
+        struct('Name', 'grid_mapping', 'Value', 'rotated_crs'));
+    rotatedInfo = struct('Attributes', struct([]), ...
+        'Variables', [rotatedVariable, rotatedField]);
+    rotatedProjection = mcv.detectMapProjection(rotatedInfo, rotatedField);
+    [rotatedLongitude, rotatedLatitude] = mcv.projectMapCoordinates( ...
+        [0, 20], [10, -30], rotatedProjection);
+    assert(max(abs(rotatedLongitude - [0, 20])) < 1e-10);
+    assert(max(abs(rotatedLatitude - [10, -30])) < 1e-10);
+    rotatedAxes.x = syntheticAxis('rlon', 'Rotated longitude', 'degrees', ...
+        'grid_longitude', '', [-10, 0, 10]);
+    rotatedAxes.y = syntheticAxis('rlat', 'Rotated latitude', 'degrees', ...
+        'grid_latitude', '', [-5, 5]);
+    [~, directRotatedX, directRotatedY, ~, directRotatedGeo] = ...
+        mcv.prepareGeographicSlice(zeros(3, 2), [-10, 0, 10], [-5, 5], ...
+        rotatedAxes, autoOptions, rotatedInfo, rotatedField);
+    assert(isequal(directRotatedX, [-10, 0, 10]));
+    assert(isequal(directRotatedY, [-5, 5]));
+    assert(directRotatedGeo.canShowCoast && directRotatedGeo.isProjected);
+
+    longitude = [8, 9, 10];
+    latitude = [42, 43];
+    data = reshape(1:6, [3, 2]);
+    geographicAxes.x = syntheticAxis('lon', 'Longitude', 'degrees_east', ...
+        'longitude', 'X', longitude);
+    geographicAxes.y = syntheticAxis('lat', 'Latitude', 'degrees_north', ...
+        'latitude', 'Y', latitude);
+    nativeAxes.x = syntheticAxis('x', 'Easting', 'm', ...
+        'projection_x_coordinate', 'X', [0, 1000, 2000]);
+    nativeAxes.y = syntheticAxis('y', 'Northing', 'm', ...
+        'projection_y_coordinate', 'Y', [0, 1000]);
+    geographicAxes.native = struct('x', [0, 1000, 2000], ...
+        'y', [0, 1000], 'axesInfo', nativeAxes);
+    [~, nativeX, nativeY, ~, metricFallback] = ...
+        mcv.prepareGeographicSlice(data, longitude, latitude, ...
+        geographicAxes, autoOptions);
+    assert(metricFallback.isCartesian && ~metricFallback.canShowCoast);
+    assert(isequal(nativeX, [0, 1000, 2000]));
+    assert(isequal(nativeY, [0, 1000]));
+
+    [~, regularX, regularY, ~, regularGeo] = ...
+        mcv.prepareGeographicSlice(data, longitude, latitude, ...
+        rmfield(geographicAxes, 'native'), autoOptions);
+    assert(regularGeo.isGeographic && regularGeo.canShowCoast);
+    assert(strcmp(regularGeo.projection, 'equirectangular'));
+    assert(isequal(regularX, longitude) && isequal(regularY, latitude));
+
+    [~, projectedX, projectedY, projectedAxes, projectedGeo] = ...
+        mcv.prepareGeographicSlice(data, longitude, latitude, ...
+        geographicAxes, autoOptions, cfInfo, fieldVariable);
+    assert(projectedGeo.isProjected && projectedGeo.canShowCoast);
+    assert(strcmp(projectedGeo.projection, 'lambert_conformal_conic'));
+    assert(strcmp(projectedAxes.x.units, 'm'));
+    assert(isequal(projectedX, [0, 1000, 2000]));
+    assert(isequal(projectedY, [0, 1000]));
+
+    [coastX, coastY] = mcv.prepareCoastline( ...
+        [9.5; 10; 10.5], [39.5; 40; 40.5], projectedGeo, longitude, true);
+    assert(any(isfinite(coastX)) && any(isfinite(coastY)));
+end
+
+function variableInfo = projectionTestVariable(name, dimensions, attributes)
+    variableInfo = struct('Name', name, 'Size', 1, ...
+        'Dimensions', dimensions, 'Attributes', attributes, ...
+        'Path', ['/', name], 'GroupPath', '');
+end
+
+function [longitude, latitude] = inverseLambertForTest(x, y, projection)
+    parallels = projection.standardParallel;
+    if numel(parallels) < 2, parallels(2) = parallels(1); end
+    phi1 = parallels(1) .* pi ./ 180;
+    phi2 = parallels(2) .* pi ./ 180;
+    phi0 = projection.latitudeOfOrigin .* pi ./ 180;
+    lambda0 = projection.centralLongitude .* pi ./ 180;
+    if abs(phi1 - phi2) < 1e-12
+        cone = sin(phi1);
+    else
+        cone = log(cos(phi1) ./ cos(phi2)) ./ ...
+            log(tan(pi / 4 + phi2 / 2) ./ tan(pi / 4 + phi1 / 2));
+    end
+    factor = cos(phi1) .* tan(pi / 4 + phi1 / 2) .^ cone ./ cone;
+    rho0 = projection.earthRadius .* factor ./ ...
+        tan(pi / 4 + phi0 / 2) .^ cone;
+    rho = sqrt(x .^ 2 + (rho0 - y) .^ 2);
+    theta = atan2(x, rho0 - y);
+    latitude = (2 .* atan((projection.earthRadius .* factor ./ rho) ...
+        .^ (1 ./ cone)) - pi / 2) .* 180 ./ pi;
+    longitude = (lambda0 + theta ./ cone) .* 180 ./ pi;
 end
 
 function testRangeAndGeography()

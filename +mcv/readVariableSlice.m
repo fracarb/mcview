@@ -58,6 +58,8 @@ function [data, xCoordinate, yCoordinate, selection, axesInfo] = readVariableSli
     end
 
     if xDimension > 0 && yDimension > 0
+        nativeCoordinates = struct('x', xCoordinate, 'y', yCoordinate, ...
+            'axesInfo', axesInfo);
         [curvilinearX, curvilinearY, curvilinearAxes, foundCurvilinear] = ...
             mcv.readCurvilinearCoordinates(filename, datasetInfo, variableInfo, ...
             xDimension, yDimension, indices);
@@ -65,6 +67,7 @@ function [data, xCoordinate, yCoordinate, selection, axesInfo] = readVariableSli
             xCoordinate = curvilinearX;
             yCoordinate = curvilinearY;
             axesInfo = curvilinearAxes;
+            axesInfo.native = nativeCoordinates;
         end
     end
 

@@ -1,4 +1,4 @@
-function [longitude, latitude] = coastlineData(projection)
+function [longitude, latitude] = coastlineData(varargin)
 %COASTLINEDATA Restituisce le coste Natural Earth senza toolbox opzionali.
 
     persistent naturalEarthLongitude naturalEarthLatitude
@@ -17,10 +17,8 @@ function [longitude, latitude] = coastlineData(projection)
     longitude = naturalEarthLongitude;
     latitude = naturalEarthLatitude;
 
-    if nargin > 0 && strcmp(projection, 'mercator')
-        clipped = max(-85, min(85, latitude));
-        latitude = (180 / pi) .* log(tan(pi / 4 + clipped .* pi / 360));
-    end
+    % La proiezione viene applicata da prepareCoastline insieme a quella
+    % dei dati. Un vecchio argomento viene ignorato per compatibilita' v1.x.
 end
 
 function [longitude, latitude] = schematicCoastline()

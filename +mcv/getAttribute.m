@@ -8,6 +8,9 @@ function value = getAttribute(variableInfo, attributeName, defaultValue)
 
     names = {variableInfo.Attributes.Name};
     match = find(strcmp(names, attributeName), 1);
+    if isempty(match)
+        match = find(strcmpi(names, attributeName), 1);
+    end
     if ~isempty(match)
         value = variableInfo.Attributes(match).Value;
     end
