@@ -50,14 +50,15 @@ function layout = viewerLayout()
     layout.maxEdit = [0.180, 0.068, 0.090, 0.036];
     layout.statusText = [sidebarX, 0.005, sidebarWidth, 0.055];
 
-    layout.transformLabel = [mainX, 0.946, 0.082, 0.026];
-    layout.transformPopup = [0.382, 0.940, 0.120, 0.038];
-    layout.interpolationPopup = [0.510, 0.940, 0.095, 0.038];
-    layout.invertColors = [0.612, 0.941, 0.100, 0.035];
-    layout.flipVertical = [0.715, 0.941, 0.075, 0.035];
-    layout.profileButton = [0.795, 0.940, 0.060, 0.038];
-    layout.compareButton = [0.860, 0.940, 0.060, 0.038];
-    layout.exportButton = [0.925, 0.940, 0.060, 0.038];
+    layout.transformLabel = [mainX, 0.946, 0.070, 0.026];
+    layout.transformPopup = [0.370, 0.940, 0.110, 0.038];
+    layout.interpolationPopup = [0.485, 0.940, 0.090, 0.038];
+    layout.invertColors = [0.580, 0.941, 0.095, 0.035];
+    layout.flipHorizontal = [0.680, 0.941, 0.060, 0.035];
+    layout.flipVertical = [0.743, 0.941, 0.060, 0.035];
+    layout.profileButton = [0.806, 0.940, 0.055, 0.038];
+    layout.compareButton = [0.864, 0.940, 0.055, 0.038];
+    layout.exportButton = [0.922, 0.940, 0.063, 0.038];
 
     layout.mapLabel = [mainX, 0.903, 0.050, 0.026];
     layout.showCoast = [0.355, 0.899, 0.115, 0.032];

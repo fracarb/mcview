@@ -77,6 +77,42 @@ function run_gui_smoke_test()
     assert(viewerState.geoOptions.showCoast);
     assert(max(abs(xlim(viewerAxes(1)) - [-180, 90])) < 1e-10);
     assert(max(abs(ylim(viewerAxes(1)) - [-45, 45])) < 1e-10);
+
+    % A second static rebuild exercises the cla/colorbar cycle that caused
+    % MATLAB to enter the MapColorSpace/MarkedDirty callback.
+    lastwarn('');
+    set(variableList, 'Value', fieldRow);
+    feval(callback, variableList, []);
+    drawnow();
+    graphicsWarning = lastwarn();
+    assert(isempty(strfind(graphicsWarning, ...
+        'Attempt to modify the tree during an update traversal'))); %#ok<STREMP>
+
+    flipX = findobj(viewer, 'Tag', 'mcviewFlipX');
+    flipY = findobj(viewer, 'Tag', 'mcviewFlipY');
+    assert(isscalar(flipX) && isscalar(flipY));
+    flipXCallback = get(flipX, 'Callback');
+    set(flipX, 'Value', 1);
+    feval(flipXCallback, flipX, []);
+    drawnow();
+    assert(strcmp(get(viewerAxes(1), 'XDir'), 'reverse'));
+    set(flipX, 'Value', 0);
+    feval(flipXCallback, flipX, []);
+    drawnow();
+    assert(strcmp(get(viewerAxes(1), 'XDir'), 'normal'));
+
+    interpolationPopup = findobj(viewer, 'Tag', 'mcviewInterpolation');
+    assert(isscalar(interpolationPopup));
+    interpolationCallback = get(interpolationPopup, 'Callback');
+    set(interpolationPopup, 'Value', 2);
+    feval(interpolationCallback, interpolationPopup, []);
+    drawnow();
+    bilinearPlot = findobj(viewerAxes(1), 'Tag', 'mcviewDataPlot');
+    assert(numel(get(bilinearPlot, 'CData')) > 12);
+    set(interpolationPopup, 'Value', 1);
+    feval(interpolationCallback, interpolationPopup, []);
+    drawnow();
+
     dataPlot = findobj(viewerAxes(1), 'Tag', 'mcviewDataPlot');
     assert(isscalar(dataPlot));
     viewerState.animationLoop = false;

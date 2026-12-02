@@ -272,14 +272,21 @@ function figureHandle = createViewer(environment, initialFilename)
         'Callback', @onDisplayChanged, 'BackgroundColor', [1, 1, 1]);
     handles.interpolationPopup = uicontrol(figureHandle, ...
         'Style', 'popupmenu', 'String', {'Pixel', 'Bilinear'}, ...
+        'Tag', 'mcviewInterpolation', ...
         'Units', 'normalized', 'Position', layout.interpolationPopup, ...
         'Callback', @onDisplayChanged, 'BackgroundColor', [1, 1, 1]);
     handles.invertColors = uicontrol(figureHandle, ...
         'Style', 'checkbox', 'String', 'Invert colors', ...
         'Units', 'normalized', 'Position', layout.invertColors, ...
         'Callback', @onDisplayChanged, 'BackgroundColor', background);
+    handles.flipHorizontal = uicontrol(figureHandle, ...
+        'Style', 'checkbox', 'String', 'Flip X', 'Value', 0, ...
+        'Tag', 'mcviewFlipX', ...
+        'Units', 'normalized', 'Position', layout.flipHorizontal, ...
+        'Callback', @onDisplayChanged, 'BackgroundColor', background);
     handles.flipVertical = uicontrol(figureHandle, ...
         'Style', 'checkbox', 'String', 'Flip Y', 'Value', 0, ...
+        'Tag', 'mcviewFlipY', ...
         'Units', 'normalized', 'Position', layout.flipVertical, ...
         'Callback', @onDisplayChanged, 'BackgroundColor', background);
     handles.profileButton = uicontrol(figureHandle, ...
@@ -614,15 +621,8 @@ function figureHandle = createViewer(environment, initialFilename)
     end
 
     function showEmptyAxes(message)
+        removeViewerColorbar();
         cla(handles.axes);
-        try
-            delete(findall(figureHandle, 'Type', 'ColorBar'));
-        catch
-        end
-        try
-            delete(findall(figureHandle, 'Tag', 'colorbar'));
-        catch
-        end
         set(handles.axes, 'Visible', 'on', 'Box', 'on', ...
             'XLim', [0, 1], 'YLim', [0, 1], ...
             'XScale', 'linear', 'YScale', 'linear', 'YDir', 'normal', ...
@@ -1436,6 +1436,7 @@ function figureHandle = createViewer(environment, initialFilename)
                 setStatus('Ready.', false);
             end
         catch exception
+            removeViewerColorbar();
             cla(handles.axes);
             set(handles.detailsText, 'String', '');
             setStatus(exception.message, true);
@@ -1448,6 +1449,13 @@ function figureHandle = createViewer(environment, initialFilename)
     end
 
     function drawData(variableInfo, data, xCoordinate, yCoordinate, axesInfo)
+        current = guidata(figureHandle);
+        if ~current.isPlaying
+            % In MATLAB, clearing axes that still own a colorbar can re-enter
+            % its listeners during an update traversal. Remove it first to
+            % avoid the MarkedDirty callback warning.
+            removeViewerColorbar();
+        end
         if ~(isnumeric(data) || islogical(data))
             cla(handles.axes);
             text(handles.axes, 0.5, 0.5, 'Non-numeric variable', ...
@@ -1457,7 +1465,6 @@ function figureHandle = createViewer(environment, initialFilename)
         end
 
         numericData = double(data);
-        current = guidata(figureHandle);
         if isempty(numericData)
             cla(handles.axes);
             text(handles.axes, 0.5, 0.5, 'Empty variable', ...
@@ -1483,30 +1490,26 @@ function figureHandle = createViewer(environment, initialFilename)
             useBilinear = get(handles.interpolationPopup, 'Value') == 2 && ...
                 size(displayData, 1) > 1 && size(displayData, 2) > 1;
             curvilinear = ~isvector(xCoordinate) || ~isvector(yCoordinate);
-            if useBilinear || curvilinear
-                plotX = xCoordinate;
-                plotY = yCoordinate;
-                if curvilinear
-                    plotX = xCoordinate';
-                    plotY = yCoordinate';
-                end
-                if isvector(plotX) && isvector(plotY)
-                    [plotX, plotY] = meshgrid(plotX(:)', plotY(:));
-                end
-                if useBilinear
-                    faceColor = 'interp';
-                else
-                    faceColor = 'flat';
-                end
+            plotX = xCoordinate;
+            plotY = yCoordinate;
+            if curvilinear
+                plotX = xCoordinate';
+                plotY = yCoordinate';
+            end
+            if useBilinear
+                [displayData, plotX, plotY] = mcv.bilinearDisplayGrid( ...
+                    displayData, plotX, plotY, 4000000);
+            end
+            if curvilinear
                 [plotHandle, plotUpdated] = updateAnimatedPlot( ...
                     'surface', plotX, plotY, displayData);
                 if ~plotUpdated
                     cla(handles.axes);
                     plotHandle = surf(handles.axes, plotX, plotY, ...
                         zeros(size(displayData)), displayData, ...
-                        'EdgeColor', 'none', 'FaceColor', faceColor);
+                        'EdgeColor', 'none', 'FaceColor', 'flat');
                 else
-                    set(plotHandle, 'FaceColor', faceColor);
+                    set(plotHandle, 'FaceColor', 'flat');
                 end
                 view(handles.axes, 2);
                 axis(handles.axes, 'tight');
@@ -1524,22 +1527,69 @@ function figureHandle = createViewer(environment, initialFilename)
             end
             set(plotHandle, 'Tag', 'mcviewDataPlot', ...
                 'ButtonDownFcn', @onPlotClicked);
-            applyVerticalDirection();
             xlabel(handles.axes, mcv.axisLabel(axesInfo.x), 'Interpreter', 'none');
             ylabel(handles.axes, mcv.axisLabel(axesInfo.y), 'Interpreter', 'none');
-            if ~plotUpdated
-                colorbarHandle = colorbar(handles.axes);
-                mcv.setColorbarLabel(colorbarHandle, variableInfo.Name, ...
-                    mcv.getAttribute(variableInfo, 'units', ''));
-            end
             applyColorLimits(numericData);
             applyDateTicks(axesInfo.x, 'x');
             applyDateTicks(axesInfo.y, 'y');
             applyGeographicDecoration();
-            applyVerticalDirection();
         end
 
+        applyAxisDirections();
         applyColormap();
+        if current.yDimension > 0
+            colorbarHandle = findViewerColorbar();
+            if isempty(colorbarHandle)
+                % Create the colorbar last so caxis, colormap, limits, and
+                % projection remain stable while MATLAB connects the new
+                % colorbar's MapColorSpace listeners.
+                colorbarHandle = colorbar(handles.axes);
+                mcv.setColorbarLabel(colorbarHandle, variableInfo.Name, ...
+                    mcv.getAttribute(variableInfo, 'units', ''));
+            end
+        end
+    end
+
+    function colorbarHandle = findViewerColorbar()
+        colorbarHandle = [];
+        try
+            candidates = findall(figureHandle, 'Type', 'ColorBar');
+            if ~isempty(candidates)
+                colorbarHandle = candidates(1);
+                return;
+            end
+        catch
+        end
+        try
+            candidates = findall(figureHandle, 'Tag', 'colorbar');
+            for candidateIndex = 1:numel(candidates)
+                if candidates(candidateIndex) ~= handles.axes && ...
+                        ishandle(candidates(candidateIndex))
+                    colorbarHandle = candidates(candidateIndex);
+                    return;
+                end
+            end
+        catch
+            colorbarHandle = [];
+        end
+    end
+
+    function removeViewerColorbar()
+        try
+            candidates = findall(figureHandle, 'Type', 'ColorBar');
+            if ~isempty(candidates), delete(candidates); end
+        catch
+        end
+        try
+            candidates = findall(figureHandle, 'Tag', 'colorbar');
+            for candidateIndex = 1:numel(candidates)
+                if candidates(candidateIndex) ~= handles.axes && ...
+                        ishandle(candidates(candidateIndex))
+                    delete(candidates(candidateIndex));
+                end
+            end
+        catch
+        end
     end
 
     function [plotHandle, updated] = updateAnimatedPlot( ...
@@ -1584,7 +1634,12 @@ function figureHandle = createViewer(environment, initialFilename)
         end
     end
 
-    function applyVerticalDirection()
+    function applyAxisDirections()
+        if get(handles.flipHorizontal, 'Value')
+            set(handles.axes, 'XDir', 'reverse');
+        else
+            set(handles.axes, 'XDir', 'normal');
+        end
         if get(handles.flipVertical, 'Value')
             set(handles.axes, 'YDir', 'reverse');
         else

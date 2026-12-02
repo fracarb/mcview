@@ -56,7 +56,8 @@ MCVIEW currently provides:
 - fast and complete global ranges, 2nd-98th percentiles, and ranges symmetric
   around zero;
 - histograms, Log10 color scaling, and a diverging colormap;
-- color and Y-axis inversion, low/high-value emphasis, and interpolation;
+- color and independent X/Y-axis inversion, low/high-value emphasis, and
+  true bilinear resampling on both MATLAB and Octave;
 - point values obtained by clicking a map cell;
 - up to five overlaid 1D profiles, logarithmic axes, and CSV export;
 - side-by-side variable comparison, difference, and ratio, synchronized to the

@@ -16,6 +16,7 @@ function run_tests()
     testViewerLayout();
     testCFAxisSelection();
     testSlicePreparation();
+    testBilinearDisplayGrid();
     testCFTime();
     testRangeAndGeography();
     testNetcdfRead();
@@ -111,6 +112,32 @@ function testViewerLayout()
     assert(layout.cutNextButton(1) == layout.nextButton(1));
     assert(layout.fixedValueText(1) == layout.scanValueText(1));
     assert(layout.fixedValueText(3) == layout.scanValueText(3));
+    assert(layout.flipHorizontal(1) < layout.flipVertical(1));
+end
+
+function testBilinearDisplayGrid()
+    data = [0, 1; 1, 2];
+    [interpolated, xCoordinate, yCoordinate, applied] = ...
+        mcv.bilinearDisplayGrid(data, [0, 10], [-1, 1], 100);
+    assert(applied);
+    assert(isequal(size(interpolated), [5, 5]));
+    assert(abs(interpolated(3, 3) - 1) < 1e-12);
+    assert(isequal(xCoordinate, [0, 2.5, 5, 7.5, 10]));
+    assert(isequal(yCoordinate, [-1, -0.5, 0, 0.5, 1]));
+
+    xGrid = [0, 1; 0.1, 1.1];
+    yGrid = [0, 0.2; 1, 1.2];
+    [curvilinearData, curvilinearX, curvilinearY, applied] = ...
+        mcv.bilinearDisplayGrid(data, xGrid, yGrid, 100);
+    assert(applied);
+    assert(isequal(size(curvilinearData), [5, 5]));
+    assert(isequal(size(curvilinearX), [5, 5]));
+    assert(isequal(size(curvilinearY), [5, 5]));
+
+    [unchanged, ~, ~, applied] = ...
+        mcv.bilinearDisplayGrid(data, [0, 10], [-1, 1], 4);
+    assert(~applied);
+    assert(isequal(unchanged, data));
 end
 
 function testVariableTreeGrouping()
