@@ -375,13 +375,21 @@ function testWRFStaggeredVectors()
     massField = reshape(1:6, [3, 2]);
     uField = repmat([0; 2; 4; 6], 1, 2);
     vField = repmat([10, 12, 14], 3, 1);
-    uLongitude = repmat([-0.5; 0.5; 1.5; 2.5], 1, 2);
+    uLongitude = repmat([178.5; 179.5; -179.5; -178.5], 1, 2);
     uLatitude = repmat([40, 41], 4, 1);
-    vLongitude = repmat([0; 1; 2], 1, 3);
+    vLongitude = repmat([179; -180; -179], 1, 3);
     vLatitude = repmat([39.5, 40.5, 41.5], 3, 1);
+    massLongitude = repmat([0; 1; 2], 1, 2);
+    massLatitude = repmat([40, 41], 3, 1);
 
     nccreate(filename, 'T2', 'Dimensions', massDimensions);
     ncwrite(filename, 'T2', permute(massField, [3, 2, 1]));
+    nccreate(filename, 'XLONG', 'Dimensions', massDimensions);
+    ncwrite(filename, 'XLONG', permute(massLongitude, [3, 2, 1]));
+    ncwriteatt(filename, 'XLONG', 'units', 'degree_east');
+    nccreate(filename, 'XLAT', 'Dimensions', massDimensions);
+    ncwrite(filename, 'XLAT', permute(massLatitude, [3, 2, 1]));
+    ncwriteatt(filename, 'XLAT', 'units', 'degree_north');
     nccreate(filename, 'U', 'Dimensions', uDimensions);
     ncwrite(filename, 'U', permute(uField, [3, 2, 1]));
     ncwriteatt(filename, 'U', 'units', 'm s-1');
@@ -432,6 +440,14 @@ function testWRFStaggeredVectors()
     assert(max(abs(vMass(1, :) - [11, 13])) < 1e-12);
     assert(isequal(uMassLongitude, vMassLongitude));
     assert(isequal(uMassLatitude, vMassLatitude));
+    assert(max(abs(uMassLongitude(:, 1)' - [179, -180, -179])) < 1e-12);
+    assert(~any(abs(uMassLongitude(:)) < 1));
+
+    wrappedOptions = struct('projection', 'auto', 'wrapLongitude', true);
+    [~, continuousLongitude] = mcv.prepareGeographicSlice( ...
+        uMass, uMassLongitude, uMassLatitude, uAxes, wrappedOptions, ...
+        info, uInfo);
+    assert(max(continuousLongitude(:)) - min(continuousLongitude(:)) < 3);
 
     [comparisonX, comparisonY] = mcv.matchSliceDimensions( ...
         uInfo, vInfo, uX, uY, [1, 1, 1], info);
@@ -455,6 +471,7 @@ function testWRFStaggeredVectors()
         vInfo, uX, uY, [1, 1, 1], options, 20);
     assert(isequal(size(overlayFromU.u), [2, 3]));
     assert(isequal(size(overlayFromU.v), [2, 3]));
+    assert(max(abs(overlayFromU.x(1, :) - [179, -180, -179])) < 1e-12);
 end
 
 function testMapProjectionsAndFallbacks()

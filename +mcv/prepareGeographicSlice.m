@@ -105,9 +105,21 @@ function [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
     geoInfo.projectionName = 'Longitude/latitude';
     geoInfo.mapProjection = longitudeLatitudeProjection();
     if options.wrapLongitude
-        wrapped = mod(longitude + 180, 360) - 180;
+        standardWrapped = mod(longitude + 180, 360) - 180;
+        continuousWrapped = continuousLongitude(longitude);
+        preserveOrder = finiteSpan(continuousWrapped) + 1e-10 < ...
+            0.75 .* finiteSpan(standardWrapped);
+        if preserveOrder
+            wrapped = continuousWrapped;
+        else
+            wrapped = standardWrapped;
+        end
         if isvector(wrapped)
-            [wrapped, order] = sort(wrapped);
+            if preserveOrder
+                order = 1:numel(wrapped);
+            else
+                [wrapped, order] = sort(wrapped);
+            end
             if geographicAxesSwapped
                 yCoordinate = wrapped;
                 data = data(:, order);
@@ -145,6 +157,21 @@ function [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
     end
     geoInfo.xLimits = finiteCoordinateLimits(xCoordinate);
     geoInfo.yLimits = finiteCoordinateLimits(yCoordinate);
+end
+
+function wrapped = continuousLongitude(longitude)
+    wrapped = double(longitude);
+    finiteValues = wrapped(isfinite(wrapped));
+    if isempty(finiteValues), return; end
+    angles = finiteValues .* pi ./ 180;
+    center = atan2(mean(sin(angles)), mean(cos(angles))) .* 180 ./ pi;
+    wrapped = center + mod(wrapped - center + 180, 360) - 180;
+    finiteValues = wrapped(isfinite(wrapped));
+    if ~isempty(finiteValues) && min(finiteValues) < -180
+        wrapped = wrapped + 360;
+    elseif ~isempty(finiteValues) && max(finiteValues) > 360
+        wrapped = wrapped - 360;
+    end
 end
 
 function geoInfo = defaultGeoInfo(data, xCoordinate, yCoordinate)

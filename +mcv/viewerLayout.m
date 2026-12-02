@@ -64,10 +64,20 @@ function layout = viewerLayout()
     layout.showCoast = [0.355, 0.899, 0.105, 0.032];
     layout.coastColorLabel = [0.465, 0.903, 0.075, 0.026];
     layout.coastColorPopup = [0.540, 0.899, 0.095, 0.034];
-    layout.showContours = [0.645, 0.899, 0.090, 0.032];
-    layout.vectorButton = [0.745, 0.899, 0.090, 0.034];
-    layout.showVectors = [0.845, 0.899, 0.140, 0.032];
+    layout.vectorButton = [0.660, 0.899, 0.115, 0.034];
+    layout.showVectors = [0.790, 0.899, 0.140, 0.032];
 
-    layout.axes = [mainX, 0.180, mainWidth, 0.705];
+    layout.contourLabel = [mainX, 0.858, 0.065, 0.026];
+    layout.showContours = [0.365, 0.854, 0.090, 0.032];
+    layout.contourLevelLabel = [0.460, 0.858, 0.050, 0.026];
+    layout.contourLevelPopup = [0.510, 0.854, 0.065, 0.034];
+    layout.contourColorLabel = [0.585, 0.858, 0.045, 0.026];
+    layout.contourColorPopup = [0.630, 0.854, 0.085, 0.034];
+    layout.contourStyleLabel = [0.725, 0.858, 0.040, 0.026];
+    layout.contourStylePopup = [0.765, 0.854, 0.090, 0.034];
+    layout.contourWidthLabel = [0.865, 0.858, 0.050, 0.026];
+    layout.contourWidthPopup = [0.915, 0.854, 0.070, 0.034];
+
+    layout.axes = [mainX, 0.180, mainWidth, 0.655];
     layout.detailsText = [mainX, 0.015, mainWidth, 0.125];
 end

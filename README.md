@@ -59,7 +59,7 @@ MCVIEW currently provides:
 - color and independent X/Y-axis inversion, low/high-value emphasis, and
   true bilinear resampling on both MATLAB and Octave;
 - image, filled-contour, contour-only, and image-plus-contour rendering with
-  configurable contour levels and labels;
+  configurable contour levels, labels, line color, style, and width;
 - collocated or WRF-staggered U/V vector overlays synchronized with the current
   slice and time, with configurable arrow density and scale;
 - point values obtained by clicking a map cell;
@@ -157,16 +157,21 @@ contours, contour lines, and an image with contour lines. Contour count and
 labels are configured from the same menu.
 
 Use **Plot > Configure vector overlay...** to choose the U and V variables.
-The components follow the displayed spatial slice and temporal snapshot, and
-the menu provides independent density and scale controls. WRF components on
+The selector requires exactly two variables and automatically assigns the most
+likely U and V roles. The components follow the displayed spatial slice and
+temporal snapshot, and the menu provides independent density and scale
+controls. WRF components on
 `west_east_stag` and `south_north_stag` dimensions are automatically averaged
 onto mass points together with their `XLAT_U`/`XLONG_U` and
 `XLAT_V`/`XLONG_V` coordinates.
 
-The main **Map** row also provides direct **Contours**, **Vectors...**, and
-**Show vectors** controls, so the most common map overlays do not require
-opening the Plot menu. Comparison candidates treat WRF mass and staggered
-dimensions as the same physical grid and destagger U/V before comparing them.
+The controls beside **Map** provide direct **Contour lines**, level count,
+color, line style, and line width selectors, plus **Vectors...** and
+**Show vectors**. Vector arrows use the displayed mass-grid coordinates after
+destaggering, including the native WRF projection. Longitude averaging is
+circular, so staggered U grids that cross the dateline remain continuous.
+Comparison candidates treat WRF mass and staggered dimensions as the same
+physical grid and destagger U/V before comparing them.
 
 The **Export... > Editable MATLAB/Octave figure** command copies the complete
 plot, including contours, vectors, coastlines, labels, color limits, and
