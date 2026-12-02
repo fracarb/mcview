@@ -72,7 +72,7 @@ MCVIEW currently provides:
   `XLON`/`XLONG`, even without a CF `coordinates` attribute;
 - native WRF wind grids through `XLAT_U`/`XLONG_U` and
   `XLAT_V`/`XLONG_V`, including automatic U/V destaggering for vector
-  overlays on mass-point fields;
+  overlays and for direct U/V plots on mass points;
 - automatic native map projections from CF `grid_mapping` metadata or WRF
   `MAP_PROJ` attributes, including Lambert conformal, Mercator, polar
   stereographic, and rotated longitude/latitude grids;
@@ -162,6 +162,11 @@ the menu provides independent density and scale controls. WRF components on
 `west_east_stag` and `south_north_stag` dimensions are automatically averaged
 onto mass points together with their `XLAT_U`/`XLONG_U` and
 `XLAT_V`/`XLONG_V` coordinates.
+
+The main **Map** row also provides direct **Contours**, **Vectors...**, and
+**Show vectors** controls, so the most common map overlays do not require
+opening the Plot menu. Comparison candidates treat WRF mass and staggered
+dimensions as the same physical grid and destagger U/V before comparing them.
 
 The **Export... > Editable MATLAB/Octave figure** command copies the complete
 plot, including contours, vectors, coastlines, labels, color limits, and

@@ -389,6 +389,24 @@ function figureHandle = createViewer(environment, initialFilename)
         'Units', 'normalized', 'Position', layout.coastColorPopup, ...
         'TooltipString', 'Natural Earth coastline color', ...
         'Callback', @onCoastColorChanged, 'BackgroundColor', [1, 1, 1]);
+    handles.showContours = uicontrol(figureHandle, ...
+        'Style', 'checkbox', 'String', 'Contours', 'Value', 0, ...
+        'Enable', 'off', 'Tag', 'mcviewShowContours', ...
+        'Units', 'normalized', 'Position', layout.showContours, ...
+        'TooltipString', 'Overlay contour lines; advanced settings are in Plot', ...
+        'Callback', @onContourCheckbox, 'BackgroundColor', background);
+    handles.vectorButton = uicontrol(figureHandle, ...
+        'Style', 'pushbutton', 'String', 'Vectors...', 'Enable', 'off', ...
+        'Tag', 'mcviewConfigureVectorsButton', ...
+        'Units', 'normalized', 'Position', layout.vectorButton, ...
+        'TooltipString', 'Choose U/V components for a vector arrow overlay', ...
+        'Callback', @onConfigureVectors);
+    handles.showVectors = uicontrol(figureHandle, ...
+        'Style', 'checkbox', 'String', 'Show vectors', 'Value', 0, ...
+        'Enable', 'off', 'Tag', 'mcviewShowVectorsCheckbox', ...
+        'Units', 'normalized', 'Position', layout.showVectors, ...
+        'TooltipString', 'Show or hide the configured vector arrows', ...
+        'Callback', @onVectorCheckbox, 'BackgroundColor', background);
 
     handles.axes = axes('Parent', figureHandle, 'Units', 'normalized', ...
         'Position', layout.axes, 'Box', 'on');
@@ -1053,6 +1071,27 @@ function figureHandle = createViewer(environment, initialFilename)
         current = guidata(figureHandle);
         current.plotOptions.renderMode = mode;
         guidata(figureHandle, current);
+        set(handles.showContours, 'Value', double(any(strcmp(mode, ...
+            {'contours', 'image-contours'}))));
+        renderSelection();
+    end
+
+    function onContourCheckbox(source, ~)
+        stopPlayback();
+        if get(source, 'Value') ~= 0
+            mode = 'image-contours';
+            selectedItem = 3;
+        else
+            mode = 'image';
+            selectedItem = 1;
+        end
+        for itemIndex = 1:numel(handles.renderItems)
+            set(handles.renderItems{itemIndex}, 'Checked', ...
+                onOff(itemIndex == selectedItem));
+        end
+        current = guidata(figureHandle);
+        current.plotOptions.renderMode = mode;
+        guidata(figureHandle, current);
         renderSelection();
     end
 
@@ -1118,6 +1157,7 @@ function figureHandle = createViewer(environment, initialFilename)
         current.vectorOptions.enabled = true;
         guidata(figureHandle, current);
         set(handles.vectorShowItem, 'Checked', 'on', 'Enable', 'on');
+        set(handles.showVectors, 'Value', 1, 'Enable', 'on');
         updateVectorMenuLabel(current);
         renderSelection();
     end
@@ -1131,6 +1171,24 @@ function figureHandle = createViewer(environment, initialFilename)
         end
         current.vectorOptions.enabled = toggleChecked(source);
         guidata(figureHandle, current);
+        set(handles.showVectors, 'Value', double(current.vectorOptions.enabled));
+        renderSelection();
+    end
+
+    function onVectorCheckbox(source, ~)
+        current = guidata(figureHandle);
+        configured = current.vectorOptions.uVariableIndex > 0 && ...
+            current.vectorOptions.vVariableIndex > 0;
+        if get(source, 'Value') ~= 0 && ~configured
+            onConfigureVectors([], []);
+            current = guidata(figureHandle);
+            set(source, 'Value', double(current.vectorOptions.enabled));
+            return;
+        end
+        current.vectorOptions.enabled = get(source, 'Value') ~= 0;
+        guidata(figureHandle, current);
+        set(handles.vectorShowItem, 'Checked', ...
+            onOff(current.vectorOptions.enabled));
         renderSelection();
     end
 
@@ -1163,7 +1221,11 @@ function figureHandle = createViewer(environment, initialFilename)
         set(handles.renderMenu, 'Enable', enabled);
         set(handles.contourMenu, 'Enable', enabled);
         set(handles.contourLabelsItem, 'Enable', enabled);
+        set(handles.showContours, 'Enable', enabled, 'Value', ...
+            double(isTwoDimensional && any(strcmp( ...
+            current.plotOptions.renderMode, {'contours', 'image-contours'}))));
         set(handles.vectorConfigureItem, 'Enable', enabled);
+        set(handles.vectorButton, 'Enable', enabled);
         configured = isTwoDimensional && ...
             current.vectorOptions.uVariableIndex > 0 && ...
             current.vectorOptions.vVariableIndex > 0 && ...
@@ -1181,6 +1243,8 @@ function figureHandle = createViewer(environment, initialFilename)
         end
         set(handles.vectorShowItem, 'Enable', onOff(configured), ...
             'Checked', onOff(configured && current.vectorOptions.enabled));
+        set(handles.showVectors, 'Enable', onOff(configured), ...
+            'Value', double(configured && current.vectorOptions.enabled));
         set(handles.vectorDensityMenu, 'Enable', onOff(configured));
         set(handles.vectorScaleMenu, 'Enable', onOff(configured));
         updateVectorMenuLabel(current);
@@ -1653,6 +1717,10 @@ function figureHandle = createViewer(environment, initialFilename)
                 [data, xCoordinate, yCoordinate, selection, axesInfo] = ...
                     mcv.readVariableSlice(current.filename, current.info, variableInfo, ...
                     current.xDimension, current.yDimension, current.indices);
+                [data, xCoordinate, yCoordinate, axesInfo] = ...
+                    mcv.destaggerWRFView(data, xCoordinate, yCoordinate, ...
+                    axesInfo, variableInfo, current.xDimension, ...
+                    current.yDimension);
                 cacheValue = struct('data', data, 'x', xCoordinate, 'y', yCoordinate, ...
                     'selection', selection, 'axesInfo', axesInfo);
                 current.sliceCacheKeys{end + 1} = cacheKey;

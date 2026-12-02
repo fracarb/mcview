@@ -1,7 +1,9 @@
 function figureHandle = showComparison(primary, secondary, operation)
 %SHOWCOMPARISON Visualizza due slice oppure differenza/rapporto.
 
-    validateCoordinates(primary, secondary);
+    if ~strcmp(operation, 'side')
+        validateCoordinates(primary, secondary);
+    end
     figureHandle = figure('Name', 'MCVIEW - Comparison', ...
         'NumberTitle', 'off', 'Color', [0.94, 0.94, 0.94], ...
         'Units', 'normalized', 'Position', [0.10, 0.12, 0.80, 0.72]);
@@ -88,8 +90,31 @@ function result = sameCoordinate(first, second)
         result = false;
         return;
     end
-    scale = max(1, max(abs(double(first(:)))));
-    result = all(abs(double(first(:)) - double(second(:))) <= 1e-10 * scale);
+    firstValues = double(first(:));
+    secondValues = double(second(:));
+    scale = max(1, max(abs(firstValues)));
+    spacing = coordinateSpacing(first);
+    tolerance = max(1e-10 * scale, 0.01 * spacing);
+    result = all(abs(firstValues - secondValues) <= tolerance);
+end
+
+function spacing = coordinateSpacing(values)
+    values = double(values);
+    differences = [];
+    if size(values, 1) > 1
+        delta = abs(diff(values, 1, 1));
+        differences = [differences; delta(:)]; %#ok<AGROW>
+    end
+    if size(values, 2) > 1
+        delta = abs(diff(values, 1, 2));
+        differences = [differences; delta(:)]; %#ok<AGROW>
+    end
+    differences = differences(isfinite(differences) & differences > 0);
+    if isempty(differences)
+        spacing = 0;
+    else
+        spacing = median(differences);
+    end
 end
 
 function limits = dataLimits(data)

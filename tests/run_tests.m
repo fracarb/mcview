@@ -115,6 +115,8 @@ function testViewerLayout()
     assert(layout.fixedValueText(1) == layout.scanValueText(1));
     assert(layout.fixedValueText(3) == layout.scanValueText(3));
     assert(layout.flipHorizontal(1) < layout.flipVertical(1));
+    assert(layout.showContours(1) < layout.vectorButton(1));
+    assert(layout.vectorButton(1) < layout.showVectors(1));
 end
 
 function testBilinearDisplayGrid()
@@ -407,18 +409,39 @@ function testWRFStaggeredVectors()
     [uX, uY] = mcv.chooseVariablePlotDimensions(info, uInfo);
     [vX, vY] = mcv.chooseVariablePlotDimensions(info, vInfo);
 
-    [~, uLongitudeRead, uLatitudeRead, ~, uAxes] = ...
+    [uDataRead, uLongitudeRead, uLatitudeRead, ~, uAxes] = ...
         mcv.readVariableSlice(filename, info, uInfo, uX, uY, [1, 1, 1]);
     assert(isequal(uLongitudeRead, uLongitude));
     assert(isequal(uLatitudeRead, uLatitude));
     assert(strcmp(uAxes.x.name, 'XLONG_U'));
     assert(strcmp(uAxes.y.name, 'XLAT_U'));
-    [~, vLongitudeRead, vLatitudeRead, ~, vAxes] = ...
+    [vDataRead, vLongitudeRead, vLatitudeRead, ~, vAxes] = ...
         mcv.readVariableSlice(filename, info, vInfo, vX, vY, [1, 1, 1]);
     assert(isequal(vLongitudeRead, vLongitude));
     assert(isequal(vLatitudeRead, vLatitude));
     assert(strcmp(vAxes.x.name, 'XLONG_V'));
     assert(strcmp(vAxes.y.name, 'XLAT_V'));
+
+    [uMass, uMassLongitude, uMassLatitude] = mcv.destaggerWRFView( ...
+        uDataRead, uLongitudeRead, uLatitudeRead, uAxes, uInfo, uX, uY);
+    [vMass, vMassLongitude, vMassLatitude] = mcv.destaggerWRFView( ...
+        vDataRead, vLongitudeRead, vLatitudeRead, vAxes, vInfo, vX, vY);
+    assert(isequal(size(uMass), [3, 2]));
+    assert(isequal(size(vMass), [3, 2]));
+    assert(max(abs(uMass(:, 1)' - [1, 3, 5])) < 1e-12);
+    assert(max(abs(vMass(1, :) - [11, 13])) < 1e-12);
+    assert(isequal(uMassLongitude, vMassLongitude));
+    assert(isequal(uMassLatitude, vMassLatitude));
+
+    [comparisonX, comparisonY] = mcv.matchSliceDimensions( ...
+        uInfo, vInfo, uX, uY, [1, 1, 1], info);
+    assert(comparisonX == vX && comparisonY == vY);
+    [uComparison, vComparison] = mcv.readComparisonSlices( ...
+        filename, info, uInfo, vInfo, uX, uY, [1, 1, 1]);
+    assert(isequal(size(uComparison.data), [3, 2]));
+    assert(isequal(size(vComparison.data), [3, 2]));
+    assert(isequal(uComparison.x, vComparison.x));
+    assert(isequal(uComparison.y, vComparison.y));
 
     options = struct('projection', 'auto', 'wrapLongitude', false);
     overlay = mcv.readVectorOverlay(filename, info, tInfo, uInfo, vInfo, ...
@@ -428,6 +451,10 @@ function testWRFStaggeredVectors()
     assert(max(abs(overlay.v(:, 1) - [11; 13])) < 1e-12);
     assert(max(abs(overlay.x(1, :) - [0, 1, 2])) < 1e-12);
     assert(max(abs(overlay.y(:, 1) - [40; 41])) < 1e-12);
+    overlayFromU = mcv.readVectorOverlay(filename, info, uInfo, uInfo, ...
+        vInfo, uX, uY, [1, 1, 1], options, 20);
+    assert(isequal(size(overlayFromU.u), [2, 3]));
+    assert(isequal(size(overlayFromU.v), [2, 3]));
 end
 
 function testMapProjectionsAndFallbacks()

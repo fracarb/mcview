@@ -120,11 +120,17 @@ function run_gui_smoke_test()
     imageContoursItem = findobj(viewer, 'Tag', 'mcviewRenderImageContours');
     imageItem = findobj(viewer, 'Tag', 'mcviewRenderImage');
     assert(isscalar(imageContoursItem) && isscalar(imageItem));
-    feval(get(imageContoursItem, 'Callback'), imageContoursItem, []);
+    contourCheckbox = findobj(viewer, 'Tag', 'mcviewShowContours');
+    assert(isscalar(contourCheckbox));
+    set(contourCheckbox, 'Value', 1);
+    feval(get(contourCheckbox, 'Callback'), contourCheckbox, []);
     drawnow();
     assert(isscalar(findobj(viewerAxes(1), ...
         'Tag', 'mcviewContourOverlay')));
-    feval(get(imageItem, 'Callback'), imageItem, []);
+    viewerState = guidata(viewer);
+    assert(strcmp(viewerState.plotOptions.renderMode, 'image-contours'));
+    set(contourCheckbox, 'Value', 0);
+    feval(get(contourCheckbox, 'Callback'), contourCheckbox, []);
     drawnow();
 
     viewerState = guidata(viewer);
@@ -133,6 +139,9 @@ function run_gui_smoke_test()
     viewerState.vectorOptions.vVariableIndex = find(strcmp( ...
         {viewerState.info.Variables.Name}, 'v'), 1);
     guidata(viewer, viewerState);
+    vectorButton = findobj(viewer, 'Tag', 'mcviewConfigureVectorsButton');
+    vectorCheckbox = findobj(viewer, 'Tag', 'mcviewShowVectorsCheckbox');
+    assert(isscalar(vectorButton) && isscalar(vectorCheckbox));
     vectorItem = findobj(viewer, 'Tag', 'mcviewShowVectors');
     assert(isscalar(vectorItem));
     feval(get(vectorItem, 'Callback'), vectorItem, []);

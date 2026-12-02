@@ -9,6 +9,10 @@ function [xDimension, yDimension, indices, stagger] = ...
     indices = ones(1, numel(targetNames));
     for targetIndex = 1:numel(targetNames)
         referenceIndex = find(strcmp(referenceNames, targetNames{targetIndex}), 1);
+        if isempty(referenceIndex)
+            referenceIndex = equivalentDimension( ...
+                referenceVariable, targetNames{targetIndex});
+        end
         if ~isempty(referenceIndex) && referenceIndex <= numel(referenceIndices)
             indices(targetIndex) = min( ...
                 referenceIndices(referenceIndex), targetSizes(targetIndex));
@@ -31,32 +35,53 @@ function [targetDimension, staggered] = matchAxis( ...
     end
     referenceName = referenceVariable.Dimensions(referenceDimension).Name;
     referenceLength = double(referenceVariable.Size(referenceDimension));
-    targetDimension = find(strcmp(targetNames, referenceName), 1);
+    [massName, massLength] = massDimension(referenceName, referenceLength);
+    targetDimension = find(strcmp(targetNames, massName), 1);
     if ~isempty(targetDimension)
-        if targetSizes(targetDimension) ~= referenceLength
+        if targetSizes(targetDimension) ~= massLength
             error('mcview:IncompatibleVectorGrid', ...
-                'Dimension %s has an incompatible length.', referenceName);
+                'Dimension %s has an incompatible length.', massName);
         end
         return;
     end
 
-    staggeredName = [referenceName, '_stag'];
+    staggeredName = [massName, '_stag'];
     targetDimension = find(strcmp(targetNames, staggeredName), 1);
-    if isempty(targetDimension) && strcmp(referenceName, 'west_east')
+    if isempty(targetDimension) && strcmp(massName, 'west_east')
         targetDimension = find(strcmp(targetNames, 'west_east_stag'), 1);
-    elseif isempty(targetDimension) && strcmp(referenceName, 'south_north')
+    elseif isempty(targetDimension) && strcmp(massName, 'south_north')
         targetDimension = find(strcmp(targetNames, 'south_north_stag'), 1);
     end
     if isempty(targetDimension)
         error('mcview:IncompatibleVectorGrid', ...
-            'The vector variable does not have dimension %s.', referenceName);
+            'The vector variable does not have dimension %s.', massName);
     end
-    if targetSizes(targetDimension) ~= referenceLength + 1
+    if targetSizes(targetDimension) ~= massLength + 1
         error('mcview:IncompatibleVectorGrid', ...
             'Staggered dimension %s must be one element longer than %s.', ...
-            targetNames{targetDimension}, referenceName);
+            targetNames{targetDimension}, massName);
     end
     staggered = true;
+end
+
+function index = equivalentDimension(referenceVariable, targetName)
+    index = [];
+    [targetMassName, ~] = massDimension(targetName, 1);
+    for candidate = 1:numel(referenceVariable.Dimensions)
+        [referenceMassName, ~] = massDimension( ...
+            referenceVariable.Dimensions(candidate).Name, 1);
+        if strcmp(referenceMassName, targetMassName)
+            index = candidate;
+            return;
+        end
+    end
+end
+
+function [name, lengthValue] = massDimension(name, lengthValue)
+    if length(name) > 5 && strcmp(name(end - 4:end), '_stag')
+        name = name(1:end - 5);
+        lengthValue = max(0, lengthValue - 1);
+    end
 end
 
 function names = dimensionNames(variableInfo)

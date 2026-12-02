@@ -61,9 +61,12 @@ function layout = viewerLayout()
     layout.exportButton = [0.922, 0.940, 0.063, 0.038];
 
     layout.mapLabel = [mainX, 0.903, 0.050, 0.026];
-    layout.showCoast = [0.355, 0.899, 0.115, 0.032];
-    layout.coastColorLabel = [0.480, 0.903, 0.080, 0.026];
-    layout.coastColorPopup = [0.565, 0.899, 0.095, 0.034];
+    layout.showCoast = [0.355, 0.899, 0.105, 0.032];
+    layout.coastColorLabel = [0.465, 0.903, 0.075, 0.026];
+    layout.coastColorPopup = [0.540, 0.899, 0.095, 0.034];
+    layout.showContours = [0.645, 0.899, 0.090, 0.032];
+    layout.vectorButton = [0.745, 0.899, 0.090, 0.034];
+    layout.showVectors = [0.845, 0.899, 0.140, 0.032];
 
     layout.axes = [mainX, 0.180, mainWidth, 0.705];
     layout.detailsText = [mainX, 0.015, mainWidth, 0.125];

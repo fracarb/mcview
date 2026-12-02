@@ -13,6 +13,10 @@ function [xDimension, yDimension, indices] = matchSliceDimensions( ...
 
     for targetIndex = 1:numel(targetNames)
         referenceIndex = find(strcmp(referenceNames, targetNames{targetIndex}), 1);
+        if isempty(referenceIndex)
+            referenceIndex = equivalentDimension( ...
+                referenceVariable, targetNames{targetIndex});
+        end
         if ~isempty(referenceIndex) && referenceIndex <= numel(referenceIndices)
             indices(targetIndex) = min( ...
                 referenceIndices(referenceIndex), targetVariable.Size(targetIndex));
@@ -31,8 +35,10 @@ function [xDimension, yDimension, indices] = matchSliceDimensions( ...
             targetVariable.Size(targetSequence));
     end
 
-    xDimension = matchingDimension(referenceNames, targetNames, referenceX);
-    yDimension = matchingDimension(referenceNames, targetNames, referenceY);
+    xDimension = matchingDimension( ...
+        referenceVariable, targetVariable, referenceX);
+    yDimension = matchingDimension( ...
+        referenceVariable, targetVariable, referenceY);
     if referenceX > 0 && xDimension == 0
         error('mcview:IncompatibleComparison', ...
             'The comparison variable does not have dimension %s.', ...
@@ -45,13 +51,46 @@ function [xDimension, yDimension, indices] = matchSliceDimensions( ...
     end
 end
 
-function index = matchingDimension(referenceNames, targetNames, referenceIndex)
+function index = equivalentDimension(referenceVariable, targetName)
+    index = [];
+    [targetMassName, ~] = massDimension(targetName, 1);
+    for candidate = 1:numel(referenceVariable.Dimensions)
+        [referenceMassName, ~] = massDimension( ...
+            referenceVariable.Dimensions(candidate).Name, 1);
+        if strcmp(referenceMassName, targetMassName)
+            index = candidate;
+            return;
+        end
+    end
+end
+
+function index = matchingDimension( ...
+        referenceVariable, targetVariable, referenceIndex)
     if referenceIndex == 0
         index = 0;
         return;
     end
-    index = find(strcmp(targetNames, referenceNames{referenceIndex}), 1);
-    if isempty(index), index = 0; end
+    referenceName = referenceVariable.Dimensions(referenceIndex).Name;
+    referenceLength = double(referenceVariable.Size(referenceIndex));
+    [referenceName, referenceLength] = ...
+        massDimension(referenceName, referenceLength);
+    index = 0;
+    for candidate = 1:numel(targetVariable.Dimensions)
+        targetName = targetVariable.Dimensions(candidate).Name;
+        targetLength = double(targetVariable.Size(candidate));
+        [targetName, targetLength] = massDimension(targetName, targetLength);
+        if strcmp(targetName, referenceName) && targetLength == referenceLength
+            index = candidate;
+            return;
+        end
+    end
+end
+
+function [name, lengthValue] = massDimension(name, lengthValue)
+    if length(name) > 5 && strcmp(name(end - 4:end), '_stag')
+        name = name(1:end - 5);
+        lengthValue = max(0, lengthValue - 1);
+    end
 end
 
 function names = dimensionNames(variableInfo)
