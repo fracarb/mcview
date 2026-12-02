@@ -58,6 +58,10 @@ MCVIEW currently provides:
 - histograms, Log10 color scaling, and a diverging colormap;
 - color and independent X/Y-axis inversion, low/high-value emphasis, and
   true bilinear resampling on both MATLAB and Octave;
+- image, filled-contour, contour-only, and image-plus-contour rendering with
+  configurable contour levels and labels;
+- collocated or WRF-staggered U/V vector overlays synchronized with the current
+  slice and time, with configurable arrow density and scale;
 - point values obtained by clicking a map cell;
 - up to five overlaid 1D profiles, logarithmic axes, and CSV export;
 - side-by-side variable comparison, difference, and ratio, synchronized to the
@@ -66,6 +70,9 @@ MCVIEW currently provides:
 - longitude/latitude maps, 2D curvilinear grids, and dateline handling;
 - WRF curvilinear grids discovered automatically from `XLAT` and
   `XLON`/`XLONG`, even without a CF `coordinates` attribute;
+- native WRF wind grids through `XLAT_U`/`XLONG_U` and
+  `XLAT_V`/`XLONG_V`, including automatic U/V destaggering for vector
+  overlays on mass-point fields;
 - automatic native map projections from CF `grid_mapping` metadata or WRF
   `MAP_PROJ` attributes, including Lambert conformal, Mercator, polar
   stereographic, and rotated longitude/latitude grids;
@@ -79,8 +86,9 @@ MCVIEW currently provides:
 - automatic/native, longitude/latitude, and manual Mercator views with Natural
   Earth 1:10m coastlines, including small islands;
 - optional coastline display and selectable coastline colors;
-- PNG export and direct export of the current slice, selected snapshots, or a
-  complete variable to the MATLAB/Octave base workspace;
+- PNG export, standalone editable MATLAB/Octave figures, and direct export of
+  the current slice, selected snapshots, or a complete variable to the base
+  workspace;
 - display of data type, range, mean, and the current `start`/`count` selection.
 
 ## Requirements
@@ -141,6 +149,24 @@ An explicit file collection can also be provided:
 ```matlab
 mcview({'run_001.nc', 'run_002.nc', 'run_003.nc'})
 ```
+
+### Contours and vector overlays
+
+The **Plot > Rendering** menu switches between the native image, filled
+contours, contour lines, and an image with contour lines. Contour count and
+labels are configured from the same menu.
+
+Use **Plot > Configure vector overlay...** to choose the U and V variables.
+The components follow the displayed spatial slice and temporal snapshot, and
+the menu provides independent density and scale controls. WRF components on
+`west_east_stag` and `south_north_stag` dimensions are automatically averaged
+onto mass points together with their `XLAT_U`/`XLONG_U` and
+`XLAT_V`/`XLONG_V` coordinates.
+
+The **Export... > Editable MATLAB/Octave figure** command copies the complete
+plot, including contours, vectors, coastlines, labels, color limits, and
+colormap, into a standalone figure. The copied graphics can be edited with the
+normal MATLAB or Octave figure tools and saved in any supported format.
 
 Runtime detection is centralized in `mcv.isOctave`, while conditional
 dependency loading is handled by `mcv.setupEnvironment`.

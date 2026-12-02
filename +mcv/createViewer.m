@@ -50,6 +50,68 @@ function figureHandle = createViewer(environment, initialFilename)
     uimenu(handles.rangeMenu, 'Label', 'Slice histogram', ...
         'Separator', 'on', 'Callback', @onHistogram);
 
+    handles.plotMenu = uimenu(figureHandle, 'Label', 'Plot');
+    handles.renderMenu = uimenu(handles.plotMenu, 'Label', 'Rendering');
+    handles.renderItems = cell(1, 4);
+    handles.renderItems{1} = uimenu(handles.renderMenu, ...
+        'Label', 'Image', 'Checked', 'on', 'Tag', 'mcviewRenderImage', ...
+        'Callback', @(source, ~) onRenderMode(source, 'image'));
+    handles.renderItems{2} = uimenu(handles.renderMenu, ...
+        'Label', 'Filled contours', 'Tag', 'mcviewRenderFilledContours', ...
+        'Callback', @(source, ~) onRenderMode(source, 'filled'));
+    handles.renderItems{3} = uimenu(handles.renderMenu, ...
+        'Label', 'Image + contour lines', 'Tag', 'mcviewRenderImageContours', ...
+        'Callback', @(source, ~) onRenderMode(source, 'image-contours'));
+    handles.renderItems{4} = uimenu(handles.renderMenu, ...
+        'Label', 'Contour lines only', 'Tag', 'mcviewRenderContours', ...
+        'Callback', @(source, ~) onRenderMode(source, 'contours'));
+    handles.contourMenu = uimenu(handles.plotMenu, 'Label', 'Contour levels');
+    contourCounts = [8, 12, 20, 30];
+    handles.contourLevelItems = cell(1, numel(contourCounts));
+    for contourIndex = 1:numel(contourCounts)
+        handles.contourLevelItems{contourIndex} = uimenu( ...
+            handles.contourMenu, ...
+            'Label', sprintf('%d levels', contourCounts(contourIndex)), ...
+            'Checked', onOff(contourCounts(contourIndex) == 12), ...
+            'Callback', @(source, ~) onContourCount( ...
+                source, contourCounts(contourIndex)));
+    end
+    handles.contourLabelsItem = uimenu(handles.plotMenu, ...
+        'Label', 'Label contour lines', 'Checked', 'off', ...
+        'Callback', @onContourLabels);
+    handles.vectorConfigureItem = uimenu(handles.plotMenu, ...
+        'Label', 'Configure vector overlay...', 'Separator', 'on', ...
+        'Tag', 'mcviewConfigureVectors', 'Callback', @onConfigureVectors);
+    handles.vectorShowItem = uimenu(handles.plotMenu, ...
+        'Label', 'Show vector overlay', 'Checked', 'off', 'Enable', 'off', ...
+        'Tag', 'mcviewShowVectors', 'Callback', @onToggleVectors);
+    handles.vectorDensityMenu = uimenu(handles.plotMenu, ...
+        'Label', 'Vector density');
+    vectorDensities = [12, 20, 32];
+    vectorDensityLabels = {'Sparse', 'Medium', 'Dense'};
+    handles.vectorDensityItems = cell(1, numel(vectorDensities));
+    for densityIndex = 1:numel(vectorDensities)
+        handles.vectorDensityItems{densityIndex} = uimenu( ...
+            handles.vectorDensityMenu, ...
+            'Label', sprintf('%s (%d)', vectorDensityLabels{densityIndex}, ...
+                vectorDensities(densityIndex)), ...
+            'Checked', onOff(vectorDensities(densityIndex) == 20), ...
+            'Callback', @(source, ~) onVectorDensity( ...
+                source, vectorDensities(densityIndex)));
+    end
+    handles.vectorScaleMenu = uimenu(handles.plotMenu, 'Label', 'Vector scale');
+    vectorScales = [0.45, 0.9, 1.8];
+    vectorScaleLabels = {'0.5x', '1x', '2x'};
+    handles.vectorScaleItems = cell(1, numel(vectorScales));
+    for scaleIndex = 1:numel(vectorScales)
+        handles.vectorScaleItems{scaleIndex} = uimenu( ...
+            handles.vectorScaleMenu, ...
+            'Label', vectorScaleLabels{scaleIndex}, ...
+            'Checked', onOff(vectorScales(scaleIndex) == 0.9), ...
+            'Callback', @(source, ~) onVectorScale( ...
+                source, vectorScales(scaleIndex)));
+    end
+
     handles.mapMenu = uimenu(figureHandle, 'Label', 'Map');
     handles.coastItem = uimenu(handles.mapMenu, 'Label', 'Show coastlines', ...
         'Checked', 'on', 'Callback', @onToggleCoast);
@@ -376,6 +438,11 @@ function figureHandle = createViewer(environment, initialFilename)
     state.rangeMode = 'slice';
     state.rangeCacheKeys = {};
     state.rangeCacheValues = {};
+    state.plotOptions = struct('renderMode', 'image', ...
+        'contourCount', 12, 'contourLabels', false);
+    state.vectorOptions = struct('enabled', false, ...
+        'uVariableIndex', 0, 'vVariableIndex', 0, ...
+        'density', 20, 'scale', 0.9, 'color', [0.08, 0.08, 0.08]);
     state.geoOptions = struct('showCoast', true, ...
         'coastColor', mcv.coastlineColor('Black'), ...
         'wrapLongitude', true, 'projection', 'auto');
@@ -451,6 +518,9 @@ function figureHandle = createViewer(environment, initialFilename)
             current.sliceCacheBytes = [];
             current.rangeCacheKeys = {};
             current.rangeCacheValues = {};
+            current.vectorOptions.enabled = false;
+            current.vectorOptions.uVariableIndex = 0;
+            current.vectorOptions.vVariableIndex = 0;
             guidata(figureHandle, current);
 
             set(handles.variableList, 'String', treeLabels, 'Value', 1);
@@ -615,6 +685,7 @@ function figureHandle = createViewer(environment, initialFilename)
         setPlaybackControls('off');
         set(handles.profileButton, 'Enable', 'off');
         set(handles.compareButton, 'Enable', 'off');
+        updatePlotControlAvailability();
         set(handles.detailsText, 'String', '');
         updateMapControlAvailability(struct('canShowCoast', false));
         showEmptyAxes('Select a variable from the left panel.');
@@ -700,6 +771,7 @@ function figureHandle = createViewer(environment, initialFilename)
         guidata(figureHandle, current);
         syncCutControls();
         syncScanControls();
+        updatePlotControlAvailability();
     end
 
     function label = dimensionControlLabel(variableInfo, dimension)
@@ -970,6 +1042,233 @@ function figureHandle = createViewer(environment, initialFilename)
 
     function onDisplayChanged(~, ~)
         renderSelection();
+    end
+
+    function onRenderMode(source, mode)
+        stopPlayback();
+        for itemIndex = 1:numel(handles.renderItems)
+            set(handles.renderItems{itemIndex}, 'Checked', 'off');
+        end
+        set(source, 'Checked', 'on');
+        current = guidata(figureHandle);
+        current.plotOptions.renderMode = mode;
+        guidata(figureHandle, current);
+        renderSelection();
+    end
+
+    function onContourCount(source, count)
+        for itemIndex = 1:numel(handles.contourLevelItems)
+            set(handles.contourLevelItems{itemIndex}, 'Checked', 'off');
+        end
+        set(source, 'Checked', 'on');
+        current = guidata(figureHandle);
+        current.plotOptions.contourCount = count;
+        guidata(figureHandle, current);
+        if ~strcmp(current.plotOptions.renderMode, 'image')
+            renderSelection();
+        end
+    end
+
+    function onContourLabels(source, ~)
+        current = guidata(figureHandle);
+        current.plotOptions.contourLabels = toggleChecked(source);
+        guidata(figureHandle, current);
+        if any(strcmp(current.plotOptions.renderMode, ...
+                {'contours', 'image-contours'}))
+            renderSelection();
+        end
+    end
+
+    function onConfigureVectors(~, ~)
+        stopPlayback();
+        current = guidata(figureHandle);
+        if current.variableIndex == 0 || current.yDimension == 0
+            setStatus('Vector overlays require a two-dimensional view.', true);
+            return;
+        end
+        candidateIndices = compatibleVectorVariables(current);
+        if isempty(candidateIndices)
+            setStatus(['No numeric variables are compatible with the ', ...
+                'displayed X/Y grid.'], true);
+            return;
+        end
+        labels = cell(1, numel(candidateIndices));
+        for candidateIndex = 1:numel(candidateIndices)
+            labels{candidateIndex} = vectorVariableLabel( ...
+                current.info.Variables(candidateIndices(candidateIndex)));
+        end
+        initialU = preferredVectorCandidate( ...
+            current.info.Variables(candidateIndices), 'u');
+        [chosenU, accepted] = listdlg('ListString', labels, ...
+            'SelectionMode', 'single', 'InitialValue', initialU, ...
+            'ListSize', [420, 300], 'Name', 'Vector overlay: U', ...
+            'PromptString', 'Choose the component along the displayed X axis:');
+        if ~accepted || isempty(chosenU), return; end
+        initialV = preferredVectorCandidate( ...
+            current.info.Variables(candidateIndices), 'v');
+        [chosenV, accepted] = listdlg('ListString', labels, ...
+            'SelectionMode', 'single', 'InitialValue', initialV, ...
+            'ListSize', [420, 300], 'Name', 'Vector overlay: V', ...
+            'PromptString', 'Choose the component along the displayed Y axis:');
+        if ~accepted || isempty(chosenV), return; end
+
+        current = guidata(figureHandle);
+        current.vectorOptions.uVariableIndex = candidateIndices(chosenU);
+        current.vectorOptions.vVariableIndex = candidateIndices(chosenV);
+        current.vectorOptions.enabled = true;
+        guidata(figureHandle, current);
+        set(handles.vectorShowItem, 'Checked', 'on', 'Enable', 'on');
+        updateVectorMenuLabel(current);
+        renderSelection();
+    end
+
+    function onToggleVectors(source, ~)
+        current = guidata(figureHandle);
+        if current.vectorOptions.uVariableIndex == 0 || ...
+                current.vectorOptions.vVariableIndex == 0
+            onConfigureVectors([], []);
+            return;
+        end
+        current.vectorOptions.enabled = toggleChecked(source);
+        guidata(figureHandle, current);
+        renderSelection();
+    end
+
+    function onVectorDensity(source, density)
+        for itemIndex = 1:numel(handles.vectorDensityItems)
+            set(handles.vectorDensityItems{itemIndex}, 'Checked', 'off');
+        end
+        set(source, 'Checked', 'on');
+        current = guidata(figureHandle);
+        current.vectorOptions.density = density;
+        guidata(figureHandle, current);
+        if current.vectorOptions.enabled, renderSelection(); end
+    end
+
+    function onVectorScale(source, scale)
+        for itemIndex = 1:numel(handles.vectorScaleItems)
+            set(handles.vectorScaleItems{itemIndex}, 'Checked', 'off');
+        end
+        set(source, 'Checked', 'on');
+        current = guidata(figureHandle);
+        current.vectorOptions.scale = scale;
+        guidata(figureHandle, current);
+        if current.vectorOptions.enabled, renderSelection(); end
+    end
+
+    function updatePlotControlAvailability()
+        current = guidata(figureHandle);
+        isTwoDimensional = current.variableIndex > 0 && current.yDimension > 0;
+        enabled = onOff(isTwoDimensional);
+        set(handles.renderMenu, 'Enable', enabled);
+        set(handles.contourMenu, 'Enable', enabled);
+        set(handles.contourLabelsItem, 'Enable', enabled);
+        set(handles.vectorConfigureItem, 'Enable', enabled);
+        configured = isTwoDimensional && ...
+            current.vectorOptions.uVariableIndex > 0 && ...
+            current.vectorOptions.vVariableIndex > 0 && ...
+            current.vectorOptions.uVariableIndex <= numel(current.info.Variables) && ...
+            current.vectorOptions.vVariableIndex <= numel(current.info.Variables);
+        if configured
+            compatible = compatibleVectorVariables(current);
+            configured = any(compatible == ...
+                current.vectorOptions.uVariableIndex) && ...
+                any(compatible == current.vectorOptions.vVariableIndex);
+        end
+        if ~configured && current.vectorOptions.enabled
+            current.vectorOptions.enabled = false;
+            guidata(figureHandle, current);
+        end
+        set(handles.vectorShowItem, 'Enable', onOff(configured), ...
+            'Checked', onOff(configured && current.vectorOptions.enabled));
+        set(handles.vectorDensityMenu, 'Enable', onOff(configured));
+        set(handles.vectorScaleMenu, 'Enable', onOff(configured));
+        updateVectorMenuLabel(current);
+    end
+
+    function updateVectorMenuLabel(current)
+        label = 'Show vector overlay';
+        uIndex = current.vectorOptions.uVariableIndex;
+        vIndex = current.vectorOptions.vVariableIndex;
+        if ~isempty(current.info) && uIndex > 0 && vIndex > 0 && ...
+                uIndex <= numel(current.info.Variables) && ...
+                vIndex <= numel(current.info.Variables)
+            label = sprintf('Show vectors: %s / %s', ...
+                current.info.Variables(uIndex).Name, ...
+                current.info.Variables(vIndex).Name);
+        end
+        set(handles.vectorShowItem, 'Label', label);
+    end
+
+    function indices = compatibleVectorVariables(current)
+        indices = [];
+        reference = current.info.Variables(current.variableIndex);
+        for variableIndex = 1:numel(current.info.Variables)
+            candidate = current.info.Variables(variableIndex);
+            if ~isNumericVariable(candidate), continue; end
+            try
+                mcv.matchVectorDimensions( ...
+                    reference, candidate, current.xDimension, ...
+                    current.yDimension, current.indices);
+                indices(end + 1) = variableIndex; %#ok<AGROW>
+            catch
+            end
+        end
+    end
+
+    function result = isNumericVariable(variableInfo)
+        result = true;
+        if isfield(variableInfo, 'Datatype')
+            datatype = lower(char(variableInfo.Datatype));
+            result = isempty(strfind(datatype, 'char')) && ... %#ok<STREMP>
+                isempty(strfind(datatype, 'string')); %#ok<STREMP>
+        end
+    end
+
+    function label = vectorVariableLabel(variableInfo)
+        if isfield(variableInfo, 'DisplayName')
+            name = variableInfo.DisplayName;
+        else
+            name = variableInfo.Name;
+        end
+        units = mcv.getAttribute(variableInfo, 'units', '');
+        if isnumeric(units), units = num2str(units); end
+        if isempty(units)
+            label = name;
+        else
+            label = sprintf('%s [%s]', name, char(units));
+        end
+    end
+
+    function selected = preferredVectorCandidate(variables, component)
+        selected = 1;
+        bestScore = -Inf;
+        for index = 1:numel(variables)
+            name = lower(variables(index).Name);
+            standardName = lower(char(mcv.getAttribute( ...
+                variables(index), 'standard_name', '')));
+            score = 0;
+            if component == 'u'
+                exactNames = {'u', 'u10', 'ua', 'uo', 'ugrd'};
+                terms = {'eastward', 'x_wind', 'zonal'};
+            else
+                exactNames = {'v', 'v10', 'va', 'vo', 'vgrd'};
+                terms = {'northward', 'y_wind', 'meridional'};
+            end
+            if any(strcmp(name, exactNames)), score = score + 10; end
+            for termIndex = 1:numel(terms)
+                if ~isempty(strfind(standardName, terms{termIndex})) %#ok<STREMP>
+                    score = score + 8;
+                end
+                if ~isempty(strfind(name, terms{termIndex})) %#ok<STREMP>
+                    score = score + 4;
+                end
+            end
+            if score > bestScore
+                bestScore = score;
+                selected = index;
+            end
+        end
     end
 
     function onAnimationSpeed(source, delay)
@@ -1430,10 +1729,15 @@ function figureHandle = createViewer(environment, initialFilename)
             guidata(figureHandle, current);
             updateMapControlAvailability(geoInfo);
             set(handles.profileButton, 'Enable', 'off');
-            drawData(variableInfo, data, xCoordinate, yCoordinate, axesInfo);
+            plotWarning = drawData( ...
+                variableInfo, data, xCoordinate, yCoordinate, axesInfo);
             describeSelection(variableInfo, rawData, selection);
             if ~isAnimating
-                setStatus('Ready.', false);
+                if isempty(plotWarning)
+                    setStatus('Ready.', false);
+                else
+                    setStatus(plotWarning, true);
+                end
             end
         catch exception
             removeViewerColorbar();
@@ -1448,7 +1752,9 @@ function figureHandle = createViewer(environment, initialFilename)
             current.xDimension, current.yDimension, sprintf('_%d', current.indices));
     end
 
-    function drawData(variableInfo, data, xCoordinate, yCoordinate, axesInfo)
+    function warningMessage = drawData( ...
+            variableInfo, data, xCoordinate, yCoordinate, axesInfo)
+        warningMessage = '';
         current = guidata(figureHandle);
         if ~current.isPlaying
             % In MATLAB, clearing axes that still own a colorbar can re-enter
@@ -1500,38 +1806,49 @@ function figureHandle = createViewer(environment, initialFilename)
                 [displayData, plotX, plotY] = mcv.bilinearDisplayGrid( ...
                     displayData, plotX, plotY, 4000000);
             end
-            if curvilinear
-                [plotHandle, plotUpdated] = updateAnimatedPlot( ...
-                    'surface', plotX, plotY, displayData);
-                if ~plotUpdated
-                    cla(handles.axes);
-                    plotHandle = surf(handles.axes, plotX, plotY, ...
-                        zeros(size(displayData)), displayData, ...
-                        'EdgeColor', 'none', 'FaceColor', 'flat');
-                else
-                    set(plotHandle, 'FaceColor', 'flat');
-                end
-                view(handles.axes, 2);
-                axis(handles.axes, 'tight');
-            else
-                plotX = coordinateExtent(xCoordinate);
-                plotY = coordinateExtent(yCoordinate);
-                [plotHandle, plotUpdated] = updateAnimatedPlot( ...
-                    'image', plotX, plotY, displayData);
-                if ~plotUpdated
-                    cla(handles.axes);
-                    plotHandle = imagesc(handles.axes, ...
-                        plotX, plotY, displayData);
-                end
-                set(handles.axes, 'YDir', 'normal');
+            renderMode = current.plotOptions.renderMode;
+            removeTaggedLayer('mcviewContourOverlay');
+            removeTaggedLayer('mcviewContourLabel');
+            removeTaggedLayer('mcviewVectorOverlay');
+            if ~current.isPlaying
+                cla(handles.axes);
+            elseif any(strcmp(renderMode, {'filled', 'contours'}))
+                removeTaggedLayer('mcviewDataPlot');
+                removeTaggedLayer('mcviewCoastline');
+            elseif strcmp(renderMode, 'image-contours') || ...
+                    current.vectorOptions.enabled
+                % Redraw coastlines last so they stay above plot overlays.
+                removeTaggedLayer('mcviewCoastline');
             end
-            set(plotHandle, 'Tag', 'mcviewDataPlot', ...
-                'ButtonDownFcn', @onPlotClicked);
+            applyColorLimits(numericData);
+            levels = mcv.contourLevels(displayData, ...
+                current.plotOptions.contourCount, caxis(handles.axes));
+
+            if any(strcmp(renderMode, {'image', 'image-contours'}))
+                plotHandle = drawImageLayer( ...
+                    plotX, plotY, displayData, curvilinear);
+                set(plotHandle, 'Tag', 'mcviewDataPlot', ...
+                    'ButtonDownFcn', @onPlotClicked);
+                if strcmp(renderMode, 'image-contours')
+                    drawContourLayer(plotX, plotY, displayData, ...
+                        levels, false, true);
+                end
+            elseif strcmp(renderMode, 'filled')
+                plotHandle = drawContourLayer(plotX, plotY, ...
+                    displayData, levels, true, false);
+                set(plotHandle, 'Tag', 'mcviewDataPlot', ...
+                    'ButtonDownFcn', @onPlotClicked);
+            else
+                plotHandle = drawContourLayer(plotX, plotY, ...
+                    displayData, levels, false, false);
+                set(plotHandle, 'Tag', 'mcviewDataPlot', ...
+                    'ButtonDownFcn', @onPlotClicked);
+            end
             xlabel(handles.axes, mcv.axisLabel(axesInfo.x), 'Interpreter', 'none');
             ylabel(handles.axes, mcv.axisLabel(axesInfo.y), 'Interpreter', 'none');
-            applyColorLimits(numericData);
             applyDateTicks(axesInfo.x, 'x');
             applyDateTicks(axesInfo.y, 'y');
+            warningMessage = drawVectorOverlay(variableInfo);
             applyGeographicDecoration();
         end
 
@@ -1547,6 +1864,156 @@ function figureHandle = createViewer(environment, initialFilename)
                 mcv.setColorbarLabel(colorbarHandle, variableInfo.Name, ...
                     mcv.getAttribute(variableInfo, 'units', ''));
             end
+        end
+    end
+
+    function plotHandle = drawImageLayer( ...
+            plotX, plotY, displayData, curvilinear)
+        if curvilinear
+            [plotHandle, plotUpdated] = updateAnimatedPlot( ...
+                'surface', plotX, plotY, displayData);
+            if ~plotUpdated
+                removeTaggedLayer('mcviewDataPlot');
+                removeTaggedLayer('mcviewCoastline');
+                hold(handles.axes, 'on');
+                plotHandle = surf(handles.axes, plotX, plotY, ...
+                    zeros(size(displayData)), displayData, ...
+                    'EdgeColor', 'none', 'FaceColor', 'flat');
+                hold(handles.axes, 'off');
+            else
+                set(plotHandle, 'FaceColor', 'flat');
+            end
+            view(handles.axes, 2);
+            axis(handles.axes, 'tight');
+        else
+            imageX = coordinateExtent(plotX);
+            imageY = coordinateExtent(plotY);
+            [plotHandle, plotUpdated] = updateAnimatedPlot( ...
+                'image', imageX, imageY, displayData);
+            if ~plotUpdated
+                removeTaggedLayer('mcviewDataPlot');
+                removeTaggedLayer('mcviewCoastline');
+                hold(handles.axes, 'on');
+                plotHandle = imagesc(handles.axes, ...
+                    imageX, imageY, displayData);
+                hold(handles.axes, 'off');
+                axis(handles.axes, 'tight');
+            end
+            set(handles.axes, 'YDir', 'normal');
+        end
+    end
+
+    function plotHandle = drawContourLayer( ...
+            plotX, plotY, displayData, levels, filled, overlay)
+        if isempty(levels)
+            error('mcview:NoFiniteRange', ...
+                'Unable to create contours without finite data.');
+        end
+        contourData = displayData;
+        limits = caxis(handles.axes);
+        finite = isfinite(contourData);
+        contourData(finite) = min(max( ...
+            contourData(finite), limits(1)), limits(2));
+        hold(handles.axes, 'on');
+        if filled
+            [contourMatrix, plotHandle] = contourf(handles.axes, ...
+                plotX, plotY, contourData, levels);
+            try
+                set(plotHandle, 'LineStyle', 'none');
+            catch
+            end
+        else
+            [contourMatrix, plotHandle] = contour(handles.axes, ...
+                plotX, plotY, contourData, levels);
+            set(plotHandle, 'LineWidth', 0.75);
+        end
+        if overlay
+            set(plotHandle, 'Tag', 'mcviewContourOverlay', ...
+                'LineColor', [0.08, 0.08, 0.08]);
+            try
+                set(plotHandle, 'HitTest', 'off');
+            catch
+            end
+        end
+        current = guidata(figureHandle);
+        if ~filled && current.plotOptions.contourLabels
+            try
+                labelHandles = clabel(contourMatrix, plotHandle, ...
+                    'FontSize', 8);
+                set(labelHandles, 'Tag', 'mcviewContourLabel');
+            catch
+            end
+        end
+        hold(handles.axes, 'off');
+        view(handles.axes, 2);
+        axis(handles.axes, 'tight');
+        set(handles.axes, 'YDir', 'normal');
+    end
+
+    function warningMessage = drawVectorOverlay(referenceInfo)
+        warningMessage = '';
+        current = guidata(figureHandle);
+        options = current.vectorOptions;
+        if ~options.enabled
+            return;
+        end
+        if options.uVariableIndex < 1 || options.vVariableIndex < 1 || ...
+                options.uVariableIndex > numel(current.info.Variables) || ...
+                options.vVariableIndex > numel(current.info.Variables)
+            warningMessage = 'The configured vector variables are no longer available.';
+            return;
+        end
+        try
+            uInfo = current.info.Variables(options.uVariableIndex);
+            vInfo = current.info.Variables(options.vVariableIndex);
+            cacheKey = vectorCacheKey( ...
+                referenceInfo, uInfo, vInfo, current);
+            cacheMatch = find(strcmp(current.sliceCacheKeys, cacheKey), 1);
+            if isempty(cacheMatch)
+                overlay = mcv.readVectorOverlay(current.filename, current.info, ...
+                    referenceInfo, uInfo, vInfo, current.xDimension, ...
+                    current.yDimension, current.indices, current.geoOptions, ...
+                    options.density);
+                current.sliceCacheKeys{end + 1} = cacheKey;
+                current.sliceCacheValues{end + 1} = overlay;
+                current.sliceCacheBytes(end + 1) = mcv.estimateBytes(overlay);
+                current = trimSliceCache(current);
+                guidata(figureHandle, current);
+            else
+                overlay = current.sliceCacheValues{cacheMatch};
+            end
+            if isempty(overlay.u), return; end
+            xLimits = xlim(handles.axes);
+            yLimits = ylim(handles.axes);
+            hold(handles.axes, 'on');
+            vectorHandle = quiver(handles.axes, overlay.x, overlay.y, ...
+                overlay.u, overlay.v, options.scale, ...
+                'Color', options.color, 'LineWidth', 0.9);
+            set(vectorHandle, 'Tag', 'mcviewVectorOverlay');
+            try
+                set(vectorHandle, 'HitTest', 'off');
+            catch
+            end
+            hold(handles.axes, 'off');
+            xlim(handles.axes, xLimits);
+            ylim(handles.axes, yLimits);
+        catch exception
+            warningMessage = sprintf('Vector overlay: %s', exception.message);
+        end
+    end
+
+    function key = vectorCacheKey(referenceInfo, uInfo, vInfo, current)
+        key = sprintf('vector|%s|%s|%s|x%d|y%d|i%s|p%s|w%d|d%d', ...
+            mcv.variablePath(referenceInfo), mcv.variablePath(uInfo), ...
+            mcv.variablePath(vInfo), current.xDimension, current.yDimension, ...
+            sprintf('_%d', current.indices), current.geoOptions.projection, ...
+            current.geoOptions.wrapLongitude, current.vectorOptions.density);
+    end
+
+    function removeTaggedLayer(tag)
+        layers = findall(handles.axes, 'Tag', tag);
+        if ~isempty(layers)
+            delete(layers);
         end
     end
 
@@ -2192,15 +2659,36 @@ function figureHandle = createViewer(environment, initialFilename)
     end
 
     function onExportMenu(~, ~)
-        options = {'Current view as PNG', 'Variable to workspace'};
+        options = {'Current view as PNG', 'Editable MATLAB/Octave figure', ...
+            'Variable to workspace'};
         [choice, accepted] = listdlg('ListString', options, ...
-            'SelectionMode', 'single', 'ListSize', [300, 100], ...
+            'SelectionMode', 'single', 'ListSize', [340, 125], ...
             'Name', 'Export', 'PromptString', 'Choose what to export:');
         if ~accepted || isempty(choice), return; end
         if choice == 1
             onExportImage([], []);
+        elseif choice == 2
+            onExportEditableFigure();
         else
             onExportWorkspace();
+        end
+    end
+
+    function onExportEditableFigure()
+        current = guidata(figureHandle);
+        if current.variableIndex == 0
+            setStatus('Select a variable to export first.', true);
+            return;
+        end
+        variableInfo = current.info.Variables(current.variableIndex);
+        units = mcv.getAttribute(variableInfo, 'units', '');
+        if isnumeric(units), units = num2str(units); end
+        try
+            mcv.createEditableFigure(handles.axes, variableInfo.Name, ...
+                char(units), current.yDimension > 0);
+            setStatus('Editable figure created.', false);
+        catch exception
+            setStatus(exception.message, true);
         end
     end
 

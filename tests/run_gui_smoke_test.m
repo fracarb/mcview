@@ -23,6 +23,10 @@ function run_gui_smoke_test()
     ncwriteatt(filename, 'lat', 'axis', 'Y');
     nccreate(filename, 'field', 'Dimensions', {'lon', 4, 'lat', 3, 'time', 2});
     ncwrite(filename, 'field', reshape(1:24, [4, 3, 2]));
+    nccreate(filename, 'u', 'Dimensions', {'lon', 4, 'lat', 3, 'time', 2});
+    ncwrite(filename, 'u', reshape(101:124, [4, 3, 2]));
+    nccreate(filename, 'v', 'Dimensions', {'lon', 4, 'lat', 3, 'time', 2});
+    ncwrite(filename, 'v', reshape(201:224, [4, 3, 2]));
 
     viewer = mcview(filename);
     viewerCleanup = onCleanup(@() closeIfPresent(viewer)); %#ok<NASGU>
@@ -112,6 +116,37 @@ function run_gui_smoke_test()
     set(interpolationPopup, 'Value', 1);
     feval(interpolationCallback, interpolationPopup, []);
     drawnow();
+
+    imageContoursItem = findobj(viewer, 'Tag', 'mcviewRenderImageContours');
+    imageItem = findobj(viewer, 'Tag', 'mcviewRenderImage');
+    assert(isscalar(imageContoursItem) && isscalar(imageItem));
+    feval(get(imageContoursItem, 'Callback'), imageContoursItem, []);
+    drawnow();
+    assert(isscalar(findobj(viewerAxes(1), ...
+        'Tag', 'mcviewContourOverlay')));
+    feval(get(imageItem, 'Callback'), imageItem, []);
+    drawnow();
+
+    viewerState = guidata(viewer);
+    viewerState.vectorOptions.uVariableIndex = find(strcmp( ...
+        {viewerState.info.Variables.Name}, 'u'), 1);
+    viewerState.vectorOptions.vVariableIndex = find(strcmp( ...
+        {viewerState.info.Variables.Name}, 'v'), 1);
+    guidata(viewer, viewerState);
+    vectorItem = findobj(viewer, 'Tag', 'mcviewShowVectors');
+    assert(isscalar(vectorItem));
+    feval(get(vectorItem, 'Callback'), vectorItem, []);
+    drawnow();
+    assert(isscalar(findobj(viewerAxes(1), 'Tag', 'mcviewVectorOverlay')));
+    feval(get(vectorItem, 'Callback'), vectorItem, []);
+    drawnow();
+
+    [editableFigure, editableAxes] = mcv.createEditableFigure( ...
+        viewerAxes(1), 'field', '', true);
+    assert(ishandle(editableFigure) && ishandle(editableAxes));
+    assert(~isempty(get(editableAxes, 'Children')));
+    assert(strcmp(get(editableFigure, 'Tag'), 'mcviewEditableFigure'));
+    close(editableFigure);
 
     dataPlot = findobj(viewerAxes(1), 'Tag', 'mcviewDataPlot');
     assert(isscalar(dataPlot));

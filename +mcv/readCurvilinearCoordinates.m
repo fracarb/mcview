@@ -29,14 +29,16 @@ function [xGrid, yGrid, axesInfo, found] = readCurvilinearCoordinates( ...
             latitudeInfo = candidate;
         end
     end
+    [longitudeNames, latitudeNames] = preferredGridNames( ...
+        variableInfo, xName, yName);
     if isempty(longitudeInfo)
         longitudeInfo = findGridByName(datasetInfo, ...
-            {'lon', 'longitude', 'xlon', 'xlong'}, ...
+            longitudeNames, ...
             variableInfo, xName, yName);
     end
     if isempty(latitudeInfo)
         latitudeInfo = findGridByName(datasetInfo, ...
-            {'lat', 'latitude', 'xlat'}, ...
+            latitudeNames, ...
             variableInfo, xName, yName);
     end
     if isempty(longitudeInfo) || isempty(latitudeInfo), return; end
@@ -53,6 +55,27 @@ function [xGrid, yGrid, axesInfo, found] = readCurvilinearCoordinates( ...
     axesInfo.x = coordinateAxisInfo(longitudeInfo, xGrid, 'longitude');
     axesInfo.y = coordinateAxisInfo(latitudeInfo, yGrid, 'latitude');
     found = true;
+end
+
+function [longitudeNames, latitudeNames] = ...
+        preferredGridNames(variableInfo, xName, yName)
+    variableName = lower(variableInfo.Name);
+    usesUGrid = strcmpi(xName, 'west_east_stag') || ...
+        any(strcmp(variableName, {'u', 'u10'}));
+    usesVGrid = strcmpi(yName, 'south_north_stag') || ...
+        any(strcmp(variableName, {'v', 'v10'}));
+    if usesUGrid
+        longitudeNames = {'xlong_u', 'xlon_u', ...
+            'xlong', 'xlon', 'lon', 'longitude'};
+        latitudeNames = {'xlat_u', 'xlat', 'lat', 'latitude'};
+    elseif usesVGrid
+        longitudeNames = {'xlong_v', 'xlon_v', ...
+            'xlong', 'xlon', 'lon', 'longitude'};
+        latitudeNames = {'xlat_v', 'xlat', 'lat', 'latitude'};
+    else
+        longitudeNames = {'lon', 'longitude', 'xlon', 'xlong'};
+        latitudeNames = {'lat', 'latitude', 'xlat'};
+    end
 end
 
 function variableInfo = findGridByName( ...
@@ -142,7 +165,8 @@ function result = isLongitude(info)
     units = asText(mcv.getAttribute(info, 'units', ''));
     result = strcmpi(standardName, 'longitude') || ...
         ~isempty(strfind(lower(units), 'degrees_east')) || ... %#ok<STREMP>
-        any(strcmpi(info.Name, {'lon', 'longitude', 'xlon', 'xlong'}));
+        any(strcmpi(info.Name, {'lon', 'longitude', 'xlon', 'xlong', ...
+            'xlon_u', 'xlong_u', 'xlon_v', 'xlong_v'}));
 end
 
 function result = isLatitude(info)
@@ -150,7 +174,8 @@ function result = isLatitude(info)
     units = asText(mcv.getAttribute(info, 'units', ''));
     result = strcmpi(standardName, 'latitude') || ...
         ~isempty(strfind(lower(units), 'degrees_north')) || ... %#ok<STREMP>
-        any(strcmpi(info.Name, {'lat', 'latitude', 'xlat'}));
+        any(strcmpi(info.Name, {'lat', 'latitude', 'xlat', ...
+            'xlat_u', 'xlat_v'}));
 end
 
 function value = asText(value)

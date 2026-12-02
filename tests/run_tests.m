@@ -17,6 +17,7 @@ function run_tests()
     testCFAxisSelection();
     testSlicePreparation();
     testBilinearDisplayGrid();
+    testContoursAndVectors();
     testCFTime();
     testRangeAndGeography();
     testNetcdfRead();
@@ -24,6 +25,7 @@ function run_tests()
     testNetcdfGroups();
     testCurvilinearCoordinates();
     testWRFCoordinates();
+    testWRFStaggeredVectors();
     testMapProjectionsAndFallbacks();
     testMultiFileConcatenation();
     testMultiFile2DStack();
@@ -138,6 +140,60 @@ function testBilinearDisplayGrid()
         mcv.bilinearDisplayGrid(data, [0, 10], [-1, 1], 4);
     assert(~applied);
     assert(isequal(unchanged, data));
+end
+
+function testContoursAndVectors()
+    levels = mcv.contourLevels([0, 1; 2, NaN], 5, [0, 2]);
+    assert(isequal(levels, [0, 0.5, 1, 1.5, 2]));
+    automaticLevels = mcv.contourLevels([3, 5; 7, 9], 4, []);
+    assert(isequal(automaticLevels, [3, 5, 7, 9]));
+
+    uData = reshape(1:24, [6, 4]);
+    vData = ones(6, 4) .* 2;
+    vectorField = mcv.prepareVectorField( ...
+        uData, vData, 10:10:60, -3:0, 3);
+    assert(size(vectorField.u, 2) <= 4);
+    assert(size(vectorField.u, 1) <= 4);
+    assert(isequal(size(vectorField.x), size(vectorField.u)));
+    assert(isequal(size(vectorField.y), size(vectorField.v)));
+
+    filename = [tempname(), '.nc'];
+    cleanup = onCleanup(@() deleteIfPresent(filename)); %#ok<NASGU>
+    nccreate(filename, 'lon', 'Dimensions', {'lon', 4});
+    ncwrite(filename, 'lon', [0; 90; 180; 270]);
+    ncwriteatt(filename, 'lon', 'axis', 'X');
+    ncwriteatt(filename, 'lon', 'units', 'degrees_east');
+    nccreate(filename, 'lat', 'Dimensions', {'lat', 3});
+    ncwrite(filename, 'lat', [-45; 0; 45]);
+    ncwriteatt(filename, 'lat', 'axis', 'Y');
+    ncwriteatt(filename, 'lat', 'units', 'degrees_north');
+    nccreate(filename, 'time', 'Dimensions', {'time', 2});
+    ncwrite(filename, 'time', [0; 1]);
+    ncwriteatt(filename, 'time', 'axis', 'T');
+    ncwriteatt(filename, 'time', 'units', 'hours since 2000-01-01');
+    dimensions = {'lon', 4, 'lat', 3, 'time', 2};
+    referenceValues = reshape(1:24, [4, 3, 2]);
+    nccreate(filename, 'field', 'Dimensions', dimensions);
+    ncwrite(filename, 'field', referenceValues);
+    nccreate(filename, 'u', 'Dimensions', dimensions);
+    ncwrite(filename, 'u', referenceValues + 100);
+    nccreate(filename, 'v', 'Dimensions', dimensions);
+    ncwrite(filename, 'v', referenceValues + 200);
+
+    info = mcv.readDatasetInfo(filename);
+    referenceInfo = info.Variables(find(strcmp( ...
+        {info.Variables.Name}, 'field'), 1));
+    uInfo = info.Variables(find(strcmp({info.Variables.Name}, 'u'), 1));
+    vInfo = info.Variables(find(strcmp({info.Variables.Name}, 'v'), 1));
+    [xDimension, yDimension] = ...
+        mcv.chooseVariablePlotDimensions(info, referenceInfo);
+    options = struct('projection', 'auto', 'wrapLongitude', true);
+    overlay = mcv.readVectorOverlay(filename, info, referenceInfo, ...
+        uInfo, vInfo, xDimension, yDimension, [1, 1, 2], options, 20);
+    assert(isequal(size(overlay.u), [3, 4]));
+    assert(all(isfinite(overlay.u(:))));
+    assert(overlay.uSelection.start(3) == 2);
+    assert(overlay.vSelection.start(3) == 2);
 end
 
 function testVariableTreeGrouping()
@@ -305,6 +361,73 @@ function testWRFCoordinates()
     [~, ~, ~, ~, geoInfo] = mcv.prepareGeographicSlice( ...
         data, xGrid, yGrid, axesInfo, options);
     assert(geoInfo.isGeographic);
+end
+
+function testWRFStaggeredVectors()
+    filename = [tempname(), '.nc'];
+    cleanup = onCleanup(@() deleteIfPresent(filename)); %#ok<NASGU>
+
+    massDimensions = {'Time', 1, 'south_north', 2, 'west_east', 3};
+    uDimensions = {'Time', 1, 'south_north', 2, 'west_east_stag', 4};
+    vDimensions = {'Time', 1, 'south_north_stag', 3, 'west_east', 3};
+    massField = reshape(1:6, [3, 2]);
+    uField = repmat([0; 2; 4; 6], 1, 2);
+    vField = repmat([10, 12, 14], 3, 1);
+    uLongitude = repmat([-0.5; 0.5; 1.5; 2.5], 1, 2);
+    uLatitude = repmat([40, 41], 4, 1);
+    vLongitude = repmat([0; 1; 2], 1, 3);
+    vLatitude = repmat([39.5, 40.5, 41.5], 3, 1);
+
+    nccreate(filename, 'T2', 'Dimensions', massDimensions);
+    ncwrite(filename, 'T2', permute(massField, [3, 2, 1]));
+    nccreate(filename, 'U', 'Dimensions', uDimensions);
+    ncwrite(filename, 'U', permute(uField, [3, 2, 1]));
+    ncwriteatt(filename, 'U', 'units', 'm s-1');
+    nccreate(filename, 'V', 'Dimensions', vDimensions);
+    ncwrite(filename, 'V', permute(vField, [3, 2, 1]));
+    ncwriteatt(filename, 'V', 'units', 'm s-1');
+    nccreate(filename, 'XLONG_U', 'Dimensions', uDimensions);
+    ncwrite(filename, 'XLONG_U', permute(uLongitude, [3, 2, 1]));
+    ncwriteatt(filename, 'XLONG_U', 'units', 'degree_east');
+    nccreate(filename, 'XLAT_U', 'Dimensions', uDimensions);
+    ncwrite(filename, 'XLAT_U', permute(uLatitude, [3, 2, 1]));
+    ncwriteatt(filename, 'XLAT_U', 'units', 'degree_north');
+    nccreate(filename, 'XLONG_V', 'Dimensions', vDimensions);
+    ncwrite(filename, 'XLONG_V', permute(vLongitude, [3, 2, 1]));
+    ncwriteatt(filename, 'XLONG_V', 'units', 'degree_east');
+    nccreate(filename, 'XLAT_V', 'Dimensions', vDimensions);
+    ncwrite(filename, 'XLAT_V', permute(vLatitude, [3, 2, 1]));
+    ncwriteatt(filename, 'XLAT_V', 'units', 'degree_north');
+
+    info = mcv.readDatasetInfo(filename);
+    tInfo = info.Variables(find(strcmp({info.Variables.Name}, 'T2'), 1));
+    uInfo = info.Variables(find(strcmp({info.Variables.Name}, 'U'), 1));
+    vInfo = info.Variables(find(strcmp({info.Variables.Name}, 'V'), 1));
+    [massX, massY] = mcv.chooseVariablePlotDimensions(info, tInfo);
+    [uX, uY] = mcv.chooseVariablePlotDimensions(info, uInfo);
+    [vX, vY] = mcv.chooseVariablePlotDimensions(info, vInfo);
+
+    [~, uLongitudeRead, uLatitudeRead, ~, uAxes] = ...
+        mcv.readVariableSlice(filename, info, uInfo, uX, uY, [1, 1, 1]);
+    assert(isequal(uLongitudeRead, uLongitude));
+    assert(isequal(uLatitudeRead, uLatitude));
+    assert(strcmp(uAxes.x.name, 'XLONG_U'));
+    assert(strcmp(uAxes.y.name, 'XLAT_U'));
+    [~, vLongitudeRead, vLatitudeRead, ~, vAxes] = ...
+        mcv.readVariableSlice(filename, info, vInfo, vX, vY, [1, 1, 1]);
+    assert(isequal(vLongitudeRead, vLongitude));
+    assert(isequal(vLatitudeRead, vLatitude));
+    assert(strcmp(vAxes.x.name, 'XLONG_V'));
+    assert(strcmp(vAxes.y.name, 'XLAT_V'));
+
+    options = struct('projection', 'auto', 'wrapLongitude', false);
+    overlay = mcv.readVectorOverlay(filename, info, tInfo, uInfo, vInfo, ...
+        massX, massY, [1, 1, 1], options, 20);
+    assert(isequal(size(overlay.u), [2, 3]));
+    assert(max(abs(overlay.u(1, :) - [1, 3, 5])) < 1e-12);
+    assert(max(abs(overlay.v(:, 1) - [11; 13])) < 1e-12);
+    assert(max(abs(overlay.x(1, :) - [0, 1, 2])) < 1e-12);
+    assert(max(abs(overlay.y(:, 1) - [40; 41])) < 1e-12);
 end
 
 function testMapProjectionsAndFallbacks()
