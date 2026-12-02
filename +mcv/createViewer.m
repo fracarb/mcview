@@ -2431,6 +2431,10 @@ function figureHandle = createViewer(environment, initialFilename)
         else
             set(handles.statusText, 'ForegroundColor', [0.25, 0.25, 0.25]);
         end
-        drawnow();
+        % Non forzare qui un aggiornamento grafico: in MATLAB setStatus puo'
+        % essere chiamata mentre colorbar/axes stanno completando il proprio
+        % update, e un drawnow annidato genera un errore MarkedDirty. I punti
+        % che precedono operazioni lunghe e il playback chiamano drawnow in
+        % modo esplicito quando l'albero grafico e' stabile.
     end
 end
