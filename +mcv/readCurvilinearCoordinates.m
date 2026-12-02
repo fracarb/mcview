@@ -47,7 +47,8 @@ function [xGrid, yGrid, axesInfo, found] = readCurvilinearCoordinates( ...
         variableInfo, xName, yName, indices);
     [yGrid, validY] = readGrid(source, latitudeInfo, ...
         variableInfo, xName, yName, indices);
-    if ~validX || ~validY || ~isequal(size(xGrid), size(yGrid))
+    if ~validX || ~validY || ~isequal(size(xGrid), size(yGrid)) || ...
+            ~validGeographicGrid(xGrid, yGrid)
         xGrid = [];
         yGrid = [];
         return;
@@ -55,6 +56,26 @@ function [xGrid, yGrid, axesInfo, found] = readCurvilinearCoordinates( ...
     axesInfo.x = coordinateAxisInfo(longitudeInfo, xGrid, 'longitude');
     axesInfo.y = coordinateAxisInfo(latitudeInfo, yGrid, 'latitude');
     found = true;
+end
+
+function result = validGeographicGrid(longitude, latitude)
+    valid = isfinite(longitude) & isfinite(latitude) & ...
+        abs(longitude) <= 360 & abs(latitude) <= 90;
+    minimumPoints = min(2, numel(longitude));
+    if sum(valid(:)) < minimumPoints
+        result = false;
+        return;
+    end
+    longitude = double(longitude(valid));
+    latitude = double(latitude(valid));
+    longitudeSpan = max(longitude) - min(longitude);
+    latitudeSpan = max(latitude) - min(latitude);
+    tolerance = 1e-10;
+    if size(valid, 1) > 1 && size(valid, 2) > 1
+        result = longitudeSpan > tolerance && latitudeSpan > tolerance;
+    else
+        result = longitudeSpan > tolerance || latitudeSpan > tolerance;
+    end
 end
 
 function [longitudeNames, latitudeNames] = ...

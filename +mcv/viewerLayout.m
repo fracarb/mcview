@@ -1,83 +1,122 @@
 function layout = viewerLayout()
-%VIEWERLAYOUT Coordinate normalizzate della finestra principale.
-%   Un'unica griglia evita disallineamenti quando vengono aggiunti controlli.
+%VIEWERLAYOUT Grouped normalized layout for the main viewer window.
+%   Figure-level positions place the functional panels. Positions for the
+%   controls inside each panel are normalized relative to their parent.
 
-    sidebarX = 0.015;
-    sidebarWidth = 0.255;
-    mainX = 0.300;
-    mainWidth = 0.685;
+    leftX = 0.012;
+    leftWidth = 0.278;
+    mainX = 0.302;
+    mainWidth = 0.686;
 
-    layout.openButton = [sidebarX, 0.935, 0.145, 0.045];
-    layout.attributesButton = [0.165, 0.935, 0.105, 0.045];
-    layout.fileText = [sidebarX, 0.892, sidebarWidth, 0.032];
-    layout.variablesLabel = [sidebarX, 0.852, sidebarWidth, 0.028];
-    layout.variableList = [sidebarX, 0.635, sidebarWidth, 0.212];
+    % Figure-level functional groups.
+    layout.datasetPanel = [leftX, 0.865, leftWidth, 0.120];
+    layout.variablesPanel = [leftX, 0.590, leftWidth, 0.265];
+    layout.slicePanel = [leftX, 0.320, leftWidth, 0.260];
+    layout.timePanel = [leftX, 0.145, leftWidth, 0.165];
+    layout.colorPanel = [leftX, 0.015, leftWidth, 0.120];
+    layout.displayPanel = [mainX, 0.870, 0.390, 0.115];
+    layout.actionsPanel = [mainX + 0.400, 0.870, ...
+        mainWidth - 0.400, 0.115];
+    layout.overlayPanel = [mainX, 0.710, mainWidth, 0.150];
+    layout.plotPanel = [mainX, 0.155, mainWidth, 0.545];
+    layout.detailsPanel = [mainX, 0.015, mainWidth, 0.130];
+    % Retained as a hidden callback target; it no longer consumes GUI space.
+    layout.statusText = [0.000, 0.000, 0.001, 0.001];
 
-    layout.xLabel = [sidebarX, 0.596, 0.055, 0.028];
-    layout.xPopup = [0.075, 0.591, 0.195, 0.038];
-    layout.yLabel = [sidebarX, 0.552, 0.055, 0.028];
-    layout.yPopup = [0.075, 0.547, 0.195, 0.038];
-    layout.planePopup = [sidebarX, 0.504, sidebarWidth, 0.036];
+    % Dataset panel.
+    layout.openButton = [0.035, 0.520, 0.520, 0.340];
+    layout.attributesButton = [0.575, 0.520, 0.390, 0.340];
+    layout.fileText = [0.035, 0.100, 0.930, 0.270];
 
-    layout.fixedLabel = [sidebarX, 0.468, sidebarWidth, 0.028];
-    layout.fixedPopup = [sidebarX, 0.431, sidebarWidth, 0.033];
-    layout.cutValueLabel = [sidebarX, 0.398, 0.045, 0.026];
-    layout.cutModePopup = [0.060, 0.394, 0.090, 0.033];
-    layout.fixedEdit = [0.155, 0.394, 0.065, 0.033];
-    layout.applyCutButton = [0.225, 0.394, 0.045, 0.033];
-    layout.cutPreviousButton = [sidebarX, 0.365, 0.035, 0.025];
-    layout.fixedSlider = [0.055, 0.367, 0.175, 0.021];
-    layout.cutNextButton = [0.235, 0.365, 0.035, 0.025];
-    layout.fixedValueText = [sidebarX, 0.345, sidebarWidth, 0.020];
+    % Variable catalog panel.
+    layout.variablesLabel = [0.035, 0.825, 0.930, 0.105];
+    layout.variableList = [0.035, 0.065, 0.930, 0.745];
 
-    layout.scanLabel = [sidebarX, 0.313, sidebarWidth, 0.026];
-    layout.scanPopup = [sidebarX, 0.278, sidebarWidth, 0.032];
-    layout.previousButton = [sidebarX, 0.248, 0.035, 0.025];
-    layout.scanSlider = [0.055, 0.250, 0.175, 0.021];
-    layout.nextButton = [0.235, 0.248, 0.035, 0.025];
-    layout.scanValueText = [sidebarX, 0.225, sidebarWidth, 0.020];
+    % View and spatial-slice panel.
+    layout.planeLabel = [0.035, 0.790, 0.175, 0.100];
+    layout.planePopup = [0.225, 0.755, 0.740, 0.155];
+    layout.xLabel = [0.035, 0.610, 0.080, 0.100];
+    layout.xPopup = [0.125, 0.575, 0.365, 0.155];
+    layout.yLabel = [0.515, 0.610, 0.080, 0.100];
+    layout.yPopup = [0.600, 0.575, 0.365, 0.155];
+    layout.fixedLabel = [0.035, 0.430, 0.175, 0.100];
+    layout.fixedPopup = [0.225, 0.395, 0.740, 0.155];
+    layout.cutValueLabel = [0.035, 0.255, 0.135, 0.100];
+    layout.cutModePopup = [0.180, 0.220, 0.305, 0.155];
+    layout.fixedEdit = [0.505, 0.220, 0.245, 0.155];
+    layout.applyCutButton = [0.770, 0.220, 0.195, 0.155];
+    layout.cutPreviousButton = [0.035, 0.045, 0.105, 0.145];
+    layout.fixedSlider = [0.160, 0.095, 0.680, 0.075];
+    layout.cutNextButton = [0.860, 0.045, 0.105, 0.145];
+    layout.fixedValueText = [0.160, 0.005, 0.680, 0.075];
 
-    layout.firstButton = [sidebarX, 0.188, 0.065, 0.033];
-    layout.playButton = [0.085, 0.188, 0.100, 0.033];
-    layout.lastButton = [0.190, 0.188, 0.080, 0.033];
+    % Time-navigation panel.
+    layout.scanLabel = [0.035, 0.740, 0.175, 0.110];
+    layout.scanPopup = [0.225, 0.685, 0.740, 0.200];
+    layout.previousButton = [0.035, 0.420, 0.105, 0.180];
+    layout.scanSlider = [0.160, 0.475, 0.680, 0.085];
+    layout.nextButton = [0.860, 0.420, 0.105, 0.180];
+    layout.scanValueText = [0.160, 0.325, 0.680, 0.105];
+    layout.firstButton = [0.035, 0.060, 0.220, 0.210];
+    layout.playButton = [0.275, 0.060, 0.450, 0.210];
+    layout.lastButton = [0.745, 0.060, 0.220, 0.210];
 
-    layout.colormapLabel = [sidebarX, 0.151, 0.095, 0.026];
-    layout.colormapPopup = [0.115, 0.146, 0.155, 0.036];
-    layout.autoLimits = [sidebarX, 0.109, sidebarWidth, 0.033];
-    layout.minLabel = [sidebarX, 0.073, 0.030, 0.026];
-    layout.minEdit = [0.045, 0.068, 0.085, 0.036];
-    layout.maxLabel = [0.145, 0.073, 0.035, 0.026];
-    layout.maxEdit = [0.180, 0.068, 0.090, 0.036];
-    layout.statusText = [sidebarX, 0.005, sidebarWidth, 0.055];
+    % Color-scale panel.
+    layout.colormapLabel = [0.035, 0.660, 0.220, 0.130];
+    layout.colormapPopup = [0.270, 0.610, 0.695, 0.230];
+    layout.autoLimits = [0.035, 0.345, 0.930, 0.200];
+    layout.minLabel = [0.035, 0.100, 0.095, 0.130];
+    layout.minEdit = [0.135, 0.060, 0.325, 0.230];
+    layout.maxLabel = [0.515, 0.100, 0.115, 0.130];
+    layout.maxEdit = [0.635, 0.060, 0.330, 0.230];
 
-    layout.transformLabel = [mainX, 0.946, 0.070, 0.026];
-    layout.transformPopup = [0.370, 0.940, 0.110, 0.038];
-    layout.interpolationPopup = [0.485, 0.940, 0.090, 0.038];
-    layout.invertColors = [0.580, 0.941, 0.095, 0.035];
-    layout.flipHorizontal = [0.680, 0.941, 0.060, 0.035];
-    layout.flipVertical = [0.743, 0.941, 0.060, 0.035];
-    layout.profileButton = [0.806, 0.940, 0.055, 0.038];
-    layout.compareButton = [0.864, 0.940, 0.055, 0.038];
-    layout.exportButton = [0.922, 0.940, 0.063, 0.038];
+    % Display panel.
+    layout.transformLabel = [0.025, 0.610, 0.200, 0.160];
+    layout.transformPopup = [0.025, 0.160, 0.270, 0.340];
+    layout.interpolationLabel = [0.325, 0.610, 0.220, 0.160];
+    layout.interpolationPopup = [0.325, 0.160, 0.220, 0.340];
+    layout.invertColors = [0.580, 0.220, 0.180, 0.280];
+    layout.flipHorizontal = [0.770, 0.220, 0.100, 0.280];
+    layout.flipVertical = [0.880, 0.220, 0.100, 0.280];
 
-    layout.mapLabel = [mainX, 0.903, 0.050, 0.026];
-    layout.showCoast = [0.355, 0.899, 0.105, 0.032];
-    layout.coastColorLabel = [0.465, 0.903, 0.075, 0.026];
-    layout.coastColorPopup = [0.540, 0.899, 0.095, 0.034];
-    layout.vectorButton = [0.660, 0.899, 0.115, 0.034];
-    layout.showVectors = [0.790, 0.899, 0.140, 0.032];
+    % Actions panel: equal-size controls with balanced margins.
+    layout.profileButton = [0.025, 0.180, 0.225, 0.450];
+    layout.hovmollerButton = [0.265, 0.180, 0.225, 0.450];
+    layout.compareButton = [0.505, 0.180, 0.225, 0.450];
+    layout.exportButton = [0.745, 0.180, 0.225, 0.450];
 
-    layout.contourLabel = [mainX, 0.858, 0.065, 0.026];
-    layout.showContours = [0.365, 0.854, 0.090, 0.032];
-    layout.contourLevelLabel = [0.460, 0.858, 0.050, 0.026];
-    layout.contourLevelPopup = [0.510, 0.854, 0.065, 0.034];
-    layout.contourColorLabel = [0.585, 0.858, 0.045, 0.026];
-    layout.contourColorPopup = [0.630, 0.854, 0.085, 0.034];
-    layout.contourStyleLabel = [0.725, 0.858, 0.040, 0.026];
-    layout.contourStylePopup = [0.765, 0.854, 0.090, 0.034];
-    layout.contourWidthLabel = [0.865, 0.858, 0.050, 0.026];
-    layout.contourWidthPopup = [0.915, 0.854, 0.070, 0.034];
+    % Map and overlay panel: one row per overlay type.
+    layout.mapLabel = [0.020, 0.725, 0.125, 0.140];
+    layout.showCoast = [0.150, 0.690, 0.155, 0.190];
+    layout.coastColorLabel = [0.320, 0.725, 0.080, 0.140];
+    layout.coastColorPopup = [0.405, 0.680, 0.145, 0.230];
+    layout.coastWidthLabel = [0.575, 0.725, 0.060, 0.140];
+    layout.coastWidthPopup = [0.640, 0.680, 0.105, 0.230];
 
-    layout.axes = [mainX, 0.180, mainWidth, 0.655];
-    layout.detailsText = [mainX, 0.015, mainWidth, 0.125];
+    layout.contourLabel = [0.020, 0.425, 0.125, 0.140];
+    layout.showContours = [0.150, 0.390, 0.105, 0.190];
+    layout.contourLevelLabel = [0.265, 0.425, 0.060, 0.140];
+    layout.contourLevelPopup = [0.330, 0.380, 0.075, 0.230];
+    layout.contourColorLabel = [0.420, 0.425, 0.055, 0.140];
+    layout.contourColorPopup = [0.480, 0.380, 0.110, 0.230];
+    layout.contourStyleLabel = [0.605, 0.425, 0.050, 0.140];
+    layout.contourStylePopup = [0.660, 0.380, 0.115, 0.230];
+    layout.contourWidthLabel = [0.790, 0.425, 0.060, 0.140];
+    layout.contourWidthPopup = [0.855, 0.380, 0.125, 0.230];
+
+    layout.vectorLabel = [0.020, 0.120, 0.125, 0.140];
+    layout.vectorButton = [0.150, 0.075, 0.135, 0.230];
+    layout.showVectors = [0.295, 0.095, 0.135, 0.190];
+    layout.vectorColorLabel = [0.440, 0.120, 0.050, 0.140];
+    layout.vectorColorPopup = [0.495, 0.075, 0.110, 0.230];
+    layout.vectorDensityLabel = [0.620, 0.120, 0.065, 0.140];
+    layout.vectorDensityPopup = [0.690, 0.075, 0.095, 0.230];
+    layout.vectorScaleLabel = [0.800, 0.120, 0.050, 0.140];
+    layout.vectorScalePopup = [0.855, 0.075, 0.125, 0.230];
+
+    % Plot-panel axes: explicit margins leave room for labels and colorbar.
+    layout.axes = [0.085, 0.135, 0.760, 0.775];
+
+    % Selection-details panel.
+    layout.detailsText = [0.015, 0.075, 0.970, 0.800];
 end

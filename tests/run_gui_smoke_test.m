@@ -37,6 +37,16 @@ function run_gui_smoke_test()
     assert(isempty(get(viewerAxes(1), 'Children')));
     viewerState = guidata(viewer);
     assert(viewerState.variableIndex == 0);
+    panelTags = {'mcviewDatasetPanel', 'mcviewVariablesPanel', ...
+        'mcviewSlicePanel', 'mcviewTimePanel', 'mcviewColorPanel', ...
+        'mcviewDisplayPanel', 'mcviewActionsPanel', ...
+        'mcviewOverlayPanel', 'mcviewPlotPanel', 'mcviewDetailsPanel'};
+    for panelIndex = 1:numel(panelTags)
+        assert(isscalar(findobj(viewer, 'Tag', panelTags{panelIndex})));
+    end
+    assert(strcmp(get(viewerState.handles.statusText, 'Visible'), 'off'));
+    plotPanel = findobj(viewer, 'Tag', 'mcviewPlotPanel');
+    assert(get(viewerAxes(1), 'Parent') == plotPanel);
 
     coastCheckbox = findobj(viewer, 'Tag', 'mcviewShowCoast');
     assert(isscalar(coastCheckbox));
@@ -57,6 +67,12 @@ function run_gui_smoke_test()
     feval(coastColorCallback, coastColorPopup, []);
     viewerState = guidata(viewer);
     assert(isequal(viewerState.geoOptions.coastColor, [0.90, 0.10, 0.10]));
+    coastWidthPopup = findobj(viewer, 'Tag', 'mcviewCoastWidth');
+    assert(isscalar(coastWidthPopup));
+    set(coastWidthPopup, 'Value', 4);
+    feval(get(coastWidthPopup, 'Callback'), coastWidthPopup, []);
+    viewerState = guidata(viewer);
+    assert(viewerState.geoOptions.coastLineWidth == 1.5);
 
     variableList = findobj(viewer, 'Style', 'listbox');
     callback = get(variableList, 'Callback');
@@ -79,6 +95,9 @@ function run_gui_smoke_test()
     assert(strcmp(get(viewerAxes(1), 'YDir'), 'normal'));
     assert(isempty(get(get(viewerAxes(1), 'Title'), 'String')));
     assert(viewerState.geoOptions.showCoast);
+    coastline = findobj(viewerAxes(1), 'Tag', 'mcviewCoastline');
+    assert(isscalar(coastline));
+    assert(get(coastline, 'LineWidth') == 1.5);
     assert(max(abs(xlim(viewerAxes(1)) - [-180, 90])) < 1e-10);
     assert(max(abs(ylim(viewerAxes(1)) - [-45, 45])) < 1e-10);
 
@@ -160,12 +179,29 @@ function run_gui_smoke_test()
     guidata(viewer, viewerState);
     vectorButton = findobj(viewer, 'Tag', 'mcviewConfigureVectorsButton');
     vectorCheckbox = findobj(viewer, 'Tag', 'mcviewShowVectorsCheckbox');
+    vectorColor = findobj(viewer, 'Tag', 'mcviewVectorColor');
+    vectorDensity = findobj(viewer, 'Tag', 'mcviewVectorDensity');
+    vectorScale = findobj(viewer, 'Tag', 'mcviewVectorScale');
     assert(isscalar(vectorButton) && isscalar(vectorCheckbox));
+    assert(isscalar(vectorColor) && isscalar(vectorDensity));
+    assert(isscalar(vectorScale));
+    overlayPanel = findobj(viewer, 'Tag', 'mcviewOverlayPanel');
+    assert(get(vectorColor, 'Parent') == overlayPanel);
     vectorItem = findobj(viewer, 'Tag', 'mcviewShowVectors');
     assert(isscalar(vectorItem));
     feval(get(vectorItem, 'Callback'), vectorItem, []);
     drawnow();
     assert(isscalar(findobj(viewerAxes(1), 'Tag', 'mcviewVectorOverlay')));
+    set(vectorColor, 'Value', 3);
+    feval(get(vectorColor, 'Callback'), vectorColor, []);
+    set(vectorDensity, 'Value', 3);
+    feval(get(vectorDensity, 'Callback'), vectorDensity, []);
+    set(vectorScale, 'Value', 3);
+    feval(get(vectorScale, 'Callback'), vectorScale, []);
+    viewerState = guidata(viewer);
+    assert(isequal(viewerState.vectorOptions.color, [0.90, 0.10, 0.10]));
+    assert(viewerState.vectorOptions.density == 32);
+    assert(viewerState.vectorOptions.scale == 1.8);
     feval(get(vectorItem, 'Callback'), vectorItem, []);
     drawnow();
 
@@ -208,6 +244,12 @@ function run_gui_smoke_test()
     exportButton = findobj(viewer, 'Tag', 'mcviewExport');
     assert(isscalar(exportButton));
     assert(strcmp(get(exportButton, 'String'), 'Export...'));
+    hovmollerButton = findobj(viewer, 'Tag', 'mcviewHovmoller');
+    assert(isscalar(hovmollerButton));
+    assert(strcmp(get(hovmollerButton, 'String'), 'Hovmoller...'));
+    assert(strcmp(get(hovmollerButton, 'Enable'), 'on'));
+    assert(strcmp(get(get(hovmollerButton, 'Parent'), 'Tag'), ...
+        'mcviewActionsPanel'));
     close(viewer);
     fprintf('MCVIEW: graphical smoke test completed.\n');
 end

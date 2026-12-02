@@ -18,6 +18,7 @@ function run_tests()
     testSlicePreparation();
     testBilinearDisplayGrid();
     testContoursAndVectors();
+    testHovmollerTransect();
     testCFTime();
     testRangeAndGeography();
     testNetcdfRead();
@@ -101,12 +102,36 @@ function testViewerLayout()
         assert(position(1) + position(3) <= 1);
         assert(position(2) + position(4) <= 1);
     end
-    assert(layout.axes(1) == layout.detailsText(1));
-    assert(layout.axes(3) == layout.detailsText(3));
-    assert(layout.variableList(1) == layout.planePopup(1));
-    assert(layout.variableList(3) == layout.planePopup(3));
-    assert(layout.exportButton(1) + layout.exportButton(3) == ...
-        layout.axes(1) + layout.axes(3));
+    leftPanels = {'datasetPanel', 'variablesPanel', 'slicePanel', ...
+        'timePanel', 'colorPanel'};
+    for panelIndex = 2:numel(leftPanels)
+        assert(layout.(leftPanels{panelIndex})(1) == ...
+            layout.datasetPanel(1));
+        assert(layout.(leftPanels{panelIndex})(3) == ...
+            layout.datasetPanel(3));
+    end
+    mainRegions = {'overlayPanel', 'plotPanel', 'detailsPanel'};
+    for regionIndex = 2:numel(mainRegions)
+        assert(layout.(mainRegions{regionIndex})(1) == ...
+            layout.overlayPanel(1));
+        assert(layout.(mainRegions{regionIndex})(3) == ...
+            layout.overlayPanel(3));
+    end
+    assert(layout.displayPanel(1) == layout.overlayPanel(1));
+    assert(layout.displayPanel(2) == layout.actionsPanel(2));
+    assert(layout.displayPanel(4) == layout.actionsPanel(4));
+    assert(layout.actionsPanel(1) > ...
+        layout.displayPanel(1) + layout.displayPanel(3));
+    assert(abs(layout.actionsPanel(1) + layout.actionsPanel(3) - ...
+        (layout.overlayPanel(1) + layout.overlayPanel(3))) < 1e-12);
+    assert(layout.displayPanel(2) > layout.overlayPanel(2));
+    assert(layout.overlayPanel(2) > layout.plotPanel(2));
+    assert(layout.plotPanel(2) > layout.detailsPanel(2));
+    assert(layout.detailsPanel(2) == layout.colorPanel(2));
+    assert(layout.statusText(3) <= 0.001 && layout.statusText(4) <= 0.001);
+    assert(layout.axes(1) >= 0.05 && layout.axes(2) >= 0.10);
+    assert(layout.axes(1) + layout.axes(3) <= 0.90);
+    assert(layout.axes(2) + layout.axes(4) <= 0.95);
     assert(layout.cutPreviousButton(1) == layout.previousButton(1));
     assert(layout.cutPreviousButton(3) == layout.previousButton(3));
     assert(layout.fixedSlider(1) == layout.scanSlider(1));
@@ -115,8 +140,151 @@ function testViewerLayout()
     assert(layout.fixedValueText(1) == layout.scanValueText(1));
     assert(layout.fixedValueText(3) == layout.scanValueText(3));
     assert(layout.flipHorizontal(1) < layout.flipVertical(1));
-    assert(layout.showContours(1) < layout.vectorButton(1));
+    assert(layout.showContours(1) < layout.contourLevelPopup(1));
     assert(layout.vectorButton(1) < layout.showVectors(1));
+    assert(layout.showVectors(1) < layout.vectorColorPopup(1));
+    assert(layout.vectorColorPopup(1) < layout.vectorDensityPopup(1));
+    assert(layout.vectorDensityPopup(1) < layout.vectorScalePopup(1));
+
+    groups = { ...
+        {'openButton', 'attributesButton', 'fileText'}, ...
+        {'variablesLabel', 'variableList'}, ...
+        {'planeLabel', 'planePopup', 'xLabel', 'xPopup', 'yLabel', ...
+         'yPopup', 'fixedLabel', 'fixedPopup', 'cutValueLabel', ...
+         'cutModePopup', 'fixedEdit', 'applyCutButton', ...
+         'cutPreviousButton', 'fixedSlider', 'cutNextButton', ...
+         'fixedValueText'}, ...
+        {'scanLabel', 'scanPopup', 'previousButton', 'scanSlider', ...
+         'nextButton', 'scanValueText', 'firstButton', 'playButton', ...
+         'lastButton'}, ...
+        {'colormapLabel', 'colormapPopup', 'autoLimits', 'minLabel', ...
+         'minEdit', 'maxLabel', 'maxEdit'}, ...
+        {'transformLabel', 'transformPopup', 'interpolationLabel', ...
+         'interpolationPopup', 'invertColors', 'flipHorizontal', ...
+         'flipVertical'}, ...
+        {'profileButton', 'hovmollerButton', 'compareButton', ...
+         'exportButton'}, ...
+        {'mapLabel', 'showCoast', 'coastColorLabel', 'coastColorPopup', ...
+         'coastWidthLabel', 'coastWidthPopup', ...
+         'contourLabel', 'showContours', 'contourLevelLabel', ...
+         'contourLevelPopup', 'contourColorLabel', 'contourColorPopup', ...
+         'contourStyleLabel', 'contourStylePopup', 'contourWidthLabel', ...
+         'contourWidthPopup', 'vectorLabel', 'vectorButton', ...
+         'showVectors', 'vectorColorLabel', 'vectorColorPopup', ...
+         'vectorDensityLabel', 'vectorDensityPopup', 'vectorScaleLabel', ...
+         'vectorScalePopup'}};
+    for groupIndex = 1:numel(groups)
+        assertNoLayoutOverlap(layout, groups{groupIndex});
+    end
+end
+
+function testHovmollerTransect()
+    filename = [tempname(), '.nc'];
+    cleanup = onCleanup(@() deleteIfPresent(filename)); %#ok<NASGU>
+    createHovmollerDataset(filename);
+
+    info = mcv.readDatasetInfo(filename);
+    variableInfo = info.Variables(strcmp( ...
+        {info.Variables.Name}, 'temperature'));
+    [xDimension, yDimension] = ...
+        mcv.chooseVariablePlotDimensions(info, variableInfo);
+    indices = ones(1, numel(variableInfo.Dimensions));
+    [data, xCoordinate, yCoordinate, ~, axesInfo] = ...
+        mcv.readVariableSlice(filename, info, variableInfo, ...
+        xDimension, yDimension, indices);
+    geoOptions = struct('projection', 'auto', 'wrapLongitude', false);
+    [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
+        mcv.prepareGeographicSlice(data, xCoordinate, yCoordinate, ...
+        axesInfo, geoOptions, info, variableInfo);
+    [data, xCoordinate, yCoordinate] = mcv.downsampleSlice( ...
+        data, xCoordinate, yCoordinate, 100000);
+
+    [horizontalX, horizontalY] = mcv.axisAlignedTransect( ...
+        'horizontal', 11.5, 45, [10, 13], [44, 46]);
+    assert(isequal(horizontalX, [10; 13]));
+    assert(isequal(horizontalY, [45; 45]));
+    path = mcv.transectGridPath(xCoordinate, yCoordinate, ...
+        horizontalX, horizontalY, geoInfo, axesInfo);
+    assert(isequal(path.xIndices(:)', 1:4));
+    assert(all(path.yIndices == 2));
+    assert(strcmp(path.distanceUnits, 'km'));
+    assert(all(diff(path.distance) > 0));
+
+    [verticalX, verticalY] = mcv.axisAlignedTransect( ...
+        'vertical', 12, 45, [10, 13], [44, 46]);
+    assert(isequal(verticalX, [12; 12]));
+    assert(isequal(verticalY, [44; 46]));
+    verticalPath = mcv.transectGridPath(xCoordinate, yCoordinate, ...
+        verticalX, verticalY, geoInfo, axesInfo);
+    assert(all(verticalPath.xIndices == 3));
+    assert(isequal(verticalPath.yIndices(:)', 1:3));
+
+    [diagonalUpX, diagonalUpY] = mcv.diagonalTransect( ...
+        'diagonal-up', [10, 13], [44, 46]);
+    assert(isequal(diagonalUpX, [10; 13]));
+    assert(isequal(diagonalUpY, [44; 46]));
+    diagonalUpPath = mcv.transectGridPath(xCoordinate, yCoordinate, ...
+        diagonalUpX, diagonalUpY, geoInfo, axesInfo);
+    assert(diagonalUpPath.xIndices(1) == 1);
+    assert(diagonalUpPath.yIndices(1) == 1);
+    assert(diagonalUpPath.xIndices(end) == 4);
+    assert(diagonalUpPath.yIndices(end) == 3);
+
+    [diagonalDownX, diagonalDownY] = mcv.diagonalTransect( ...
+        'diagonal-down', [10, 13], [44, 46]);
+    assert(isequal(diagonalDownX, [10; 13]));
+    assert(isequal(diagonalDownY, [46; 44]));
+    diagonalDownPath = mcv.transectGridPath(xCoordinate, yCoordinate, ...
+        diagonalDownX, diagonalDownY, geoInfo, axesInfo);
+    assert(diagonalDownPath.xIndices(1) == 1);
+    assert(diagonalDownPath.yIndices(1) == 3);
+    assert(diagonalDownPath.xIndices(end) == 4);
+    assert(diagonalDownPath.yIndices(end) == 1);
+    [flippedX, flippedY] = mcv.diagonalTransect( ...
+        'diagonal-up', [10, 13], [44, 46], 'reverse', 'normal');
+    assert(isequal(flippedX, [13; 10]));
+    assert(isequal(flippedY, [44; 46]));
+
+    result = mcv.readHovmoller(filename, info, variableInfo, ...
+        xDimension, yDimension, indices, geoOptions, 100000, path, ...
+        @(position, total) position <= total);
+    expected = repmat((5:8)', 1, 3) + repmat([0, 100, 200], 4, 1);
+    assert(isequal(result.values, expected));
+    assert(isequal(size(result.values), [4, 3]));
+    assert(result.timeAxis.isTime);
+    assert(numel(result.timeValues) == 3);
+
+    cancellationRaised = false;
+    try
+        mcv.readHovmoller(filename, info, variableInfo, ...
+            xDimension, yDimension, indices, geoOptions, 100000, path, ...
+            @(~, ~) false);
+    catch exception
+        cancellationRaised = strcmp( ...
+            exception.identifier, 'mcview:OperationCancelled');
+    end
+    assert(cancellationRaised);
+
+    curvilinearX = [0, 0.1, 0.2; 1, 1.1, 1.2; 2, 2.1, 2.2];
+    curvilinearY = [40, 41, 42; 40.1, 41.1, 42.1; 40.2, 41.2, 42.2];
+    curvedPath = mcv.transectGridPath(curvilinearX, curvilinearY, ...
+        [0; 2.2], [40; 42.2], geoInfo, axesInfo);
+    assert(numel(curvedPath.xIndices) >= 2);
+    assert(all(diff(curvedPath.distance) > 0));
+end
+
+function assertNoLayoutOverlap(layout, names)
+    for firstIndex = 1:numel(names)
+        first = layout.(names{firstIndex});
+        for secondIndex = firstIndex + 1:numel(names)
+            second = layout.(names{secondIndex});
+            overlapWidth = min(first(1) + first(3), ...
+                second(1) + second(3)) - max(first(1), second(1));
+            overlapHeight = min(first(2) + first(4), ...
+                second(2) + second(4)) - max(first(2), second(2));
+            assert(overlapWidth <= 1e-12 || overlapHeight <= 1e-12);
+        end
+    end
 end
 
 function testBilinearDisplayGrid()
@@ -158,6 +326,16 @@ function testContoursAndVectors()
     assert(size(vectorField.u, 1) <= 4);
     assert(isequal(size(vectorField.x), size(vectorField.u)));
     assert(isequal(size(vectorField.y), size(vectorField.v)));
+
+    centerX = repmat(0:2, 2, 1);
+    centerY = repmat([10; 20], 1, 3);
+    centerData = reshape(1:6, [2, 3]);
+    [edgeX, edgeY, edgeData] = mcv.curvilinearCellEdges( ...
+        centerX, centerY, centerData);
+    assert(isequal(size(edgeX), [3, 4]));
+    assert(max(abs(edgeX(1, :) - [-0.5, 0.5, 1.5, 2.5])) < 1e-12);
+    assert(max(abs(edgeY(:, 1)' - [5, 15, 25])) < 1e-12);
+    assert(isequal(edgeData(1:2, 1:3), double(centerData)));
 
     filename = [tempname(), '.nc'];
     cleanup = onCleanup(@() deleteIfPresent(filename)); %#ok<NASGU>
@@ -311,6 +489,25 @@ function testCurvilinearCoordinates()
         data, xGrid, yGrid, axesInfo, options);
     assert(isequal(wrappedData, field));
     assert(isequal(wrappedGrid, [-10, -9; 0, 1; 10, 11]));
+
+    nccreate(filename, 'bad_lon', 'Dimensions', {'x', 3, 'y', 2});
+    ncwrite(filename, 'bad_lon', zeros(3, 2));
+    ncwriteatt(filename, 'bad_lon', 'standard_name', 'longitude');
+    ncwriteatt(filename, 'bad_lon', 'units', 'degrees_east');
+    nccreate(filename, 'bad_lat', 'Dimensions', {'x', 3, 'y', 2});
+    ncwrite(filename, 'bad_lat', zeros(3, 2));
+    ncwriteatt(filename, 'bad_lat', 'standard_name', 'latitude');
+    ncwriteatt(filename, 'bad_lat', 'units', 'degrees_north');
+    nccreate(filename, 'bad_field', 'Dimensions', {'x', 3, 'y', 2});
+    ncwrite(filename, 'bad_field', field);
+    ncwriteatt(filename, 'bad_field', 'coordinates', 'bad_lon bad_lat');
+    invalidInfo = mcv.readDatasetInfo(filename);
+    invalidVariable = invalidInfo.Variables(strcmp( ...
+        {invalidInfo.Variables.Name}, 'bad_field'));
+    [~, invalidX, invalidY, ~, invalidAxes] = mcv.readVariableSlice( ...
+        filename, invalidInfo, invalidVariable, 1, 2, [1, 1]);
+    assert(isvector(invalidX) && isvector(invalidY));
+    assert(~mcv.isGeographicAxes(invalidAxes));
 end
 
 function testWRFCoordinates()
@@ -443,6 +640,18 @@ function testWRFStaggeredVectors()
     assert(max(abs(uMassLongitude(:, 1)' - [179, -180, -179])) < 1e-12);
     assert(~any(abs(uMassLongitude(:)) < 1));
 
+    [uAligned, uAlignedLongitude, uAlignedLatitude] = ...
+        mcv.destaggerWRFView(uDataRead, uLongitudeRead, uLatitudeRead, ...
+        uAxes, uInfo, uX, uY, filename, info, [1, 1, 1]);
+    [vAligned, vAlignedLongitude, vAlignedLatitude] = ...
+        mcv.destaggerWRFView(vDataRead, vLongitudeRead, vLatitudeRead, ...
+        vAxes, vInfo, vX, vY, filename, info, [1, 1, 1]);
+    assert(isequal(uAligned, uMass) && isequal(vAligned, vMass));
+    assert(isequal(uAlignedLongitude, massLongitude));
+    assert(isequal(uAlignedLatitude, massLatitude));
+    assert(isequal(vAlignedLongitude, massLongitude));
+    assert(isequal(vAlignedLatitude, massLatitude));
+
     wrappedOptions = struct('projection', 'auto', 'wrapLongitude', true);
     [~, continuousLongitude] = mcv.prepareGeographicSlice( ...
         uMass, uMassLongitude, uMassLatitude, uAxes, wrappedOptions, ...
@@ -471,7 +680,7 @@ function testWRFStaggeredVectors()
         vInfo, uX, uY, [1, 1, 1], options, 20);
     assert(isequal(size(overlayFromU.u), [2, 3]));
     assert(isequal(size(overlayFromU.v), [2, 3]));
-    assert(max(abs(overlayFromU.x(1, :) - [179, -180, -179])) < 1e-12);
+    assert(max(abs(overlayFromU.x(1, :) - [0, 1, 2])) < 1e-12);
 end
 
 function testMapProjectionsAndFallbacks()
@@ -1234,6 +1443,33 @@ function createGroupedDataset(filename)
         nccreate(filename, '/ocean/nested/salt', 'Dimensions', {'z', 2});
         ncwrite(filename, '/ocean/nested/salt', [30; 31]);
     end
+end
+
+function createHovmollerDataset(filename)
+    nccreate(filename, 'longitude', 'Dimensions', {'longitude', 4});
+    ncwrite(filename, 'longitude', [10; 11; 12; 13]);
+    ncwriteatt(filename, 'longitude', 'axis', 'X');
+    ncwriteatt(filename, 'longitude', 'standard_name', 'longitude');
+    ncwriteatt(filename, 'longitude', 'units', 'degrees_east');
+    nccreate(filename, 'latitude', 'Dimensions', {'latitude', 3});
+    ncwrite(filename, 'latitude', [44; 45; 46]);
+    ncwriteatt(filename, 'latitude', 'axis', 'Y');
+    ncwriteatt(filename, 'latitude', 'standard_name', 'latitude');
+    ncwriteatt(filename, 'latitude', 'units', 'degrees_north');
+    nccreate(filename, 'time', 'Dimensions', {'time', 3});
+    ncwrite(filename, 'time', [0; 1; 2]);
+    ncwriteatt(filename, 'time', 'axis', 'T');
+    ncwriteatt(filename, 'time', 'standard_name', 'time');
+    ncwriteatt(filename, 'time', 'units', 'hours since 2020-01-01');
+    nccreate(filename, 'temperature', 'Dimensions', ...
+        {'longitude', 4, 'latitude', 3, 'time', 3});
+    base = reshape(1:12, [4, 3]);
+    values = zeros(4, 3, 3);
+    for timeIndex = 1:3
+        values(:, :, timeIndex) = base + 100 .* (timeIndex - 1);
+    end
+    ncwrite(filename, 'temperature', values);
+    ncwriteatt(filename, 'temperature', 'units', 'K');
 end
 
 function createTimeDataset(filename, timeValues, temperatureValues)
