@@ -1346,7 +1346,6 @@ function figureHandle = createViewer(environment, initialFilename)
         isAnimating = current.isPlaying;
         if ~isAnimating
             setStatus(sprintf('Reading %s...', variableInfo.Name), false);
-            drawnow();
         end
         try
             cacheKey = sliceCacheKey(variableInfo, current);
