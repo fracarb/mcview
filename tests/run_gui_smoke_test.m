@@ -45,6 +45,11 @@ function run_gui_smoke_test()
         assert(isscalar(findobj(viewer, 'Tag', panelTags{panelIndex})));
     end
     assert(strcmp(get(viewerState.handles.statusText, 'Visible'), 'off'));
+    cursorReadout = findobj(viewer, 'Tag', 'mcviewCursorReadout');
+    assert(isscalar(cursorReadout));
+    cursorValue = findobj(viewer, 'Tag', 'mcviewCursorValue');
+    assert(isscalar(cursorValue));
+    assert(~isempty(get(viewer, 'WindowButtonMotionFcn')));
     plotPanel = findobj(viewer, 'Tag', 'mcviewPlotPanel');
     assert(get(viewerAxes(1), 'Parent') == plotPanel);
 

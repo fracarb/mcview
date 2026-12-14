@@ -17,6 +17,7 @@ function run_tests()
     testCFAxisSelection();
     testSlicePreparation();
     testBilinearDisplayGrid();
+    testNearestGridPoint();
     testContoursAndVectors();
     testHovmollerTransect();
     testCFTime();
@@ -132,6 +133,18 @@ function testViewerLayout()
     assert(layout.axes(1) >= 0.05 && layout.axes(2) >= 0.10);
     assert(layout.axes(1) + layout.axes(3) <= 0.90);
     assert(layout.axes(2) + layout.axes(4) <= 0.95);
+    assert(layout.colorbar(1) > layout.axes(1) + layout.axes(3));
+    assert(layout.colorbar(1) + layout.colorbar(3) <= 0.95);
+    assert(layout.colorbar(2) == layout.axes(2));
+    assert(layout.colorbar(4) == layout.axes(4));
+    assert(layout.cursorText(1) == layout.detailsText(1));
+    assert(layout.cursorText(3) == layout.detailsText(3));
+    assert(layout.cursorText(2) + layout.cursorText(4) < ...
+        layout.detailsText(2));
+    assert(layout.cursorValueText(1) == layout.cursorText(1));
+    assert(layout.cursorValueText(3) == layout.cursorText(3));
+    assert(layout.cursorValueText(2) + layout.cursorValueText(4) < ...
+        layout.cursorText(2));
     assert(layout.cutPreviousButton(1) == layout.previousButton(1));
     assert(layout.cutPreviousButton(3) == layout.previousButton(3));
     assert(layout.fixedSlider(1) == layout.scanSlider(1));
@@ -310,6 +323,28 @@ function testBilinearDisplayGrid()
         mcv.bilinearDisplayGrid(data, [0, 10], [-1, 1], 4);
     assert(~applied);
     assert(isequal(unchanged, data));
+end
+
+function testNearestGridPoint()
+    [xIndex, yIndex] = mcv.nearestGridPoint( ...
+        [0, 10, 20], [30, 40], 12, 38);
+    assert(xIndex == 2 && yIndex == 2);
+
+    xGrid = [0, 0.2; 1, 1.2; 2, 2.2];
+    yGrid = [40, 41; 40.1, 41.1; 40.2, 41.2];
+    [xIndex, yIndex] = mcv.nearestGridPoint(xGrid, yGrid, 1.15, 41.05);
+    assert(xIndex == 2 && yIndex == 2);
+
+    [largeX, largeY] = ndgrid(1:310, 1:205);
+    largeX = largeX + 0.02 .* largeY;
+    largeY = largeY + 0.01 .* largeX;
+    [xIndex, yIndex] = mcv.nearestGridPoint( ...
+        largeX, largeY, largeX(257, 173), largeY(257, 173));
+    assert(xIndex == 257 && yIndex == 173);
+
+    [xIndex, yIndex] = mcv.nearestGridPoint( ...
+        [NaN, NaN], [NaN, NaN], 0, 0);
+    assert(isempty(xIndex) && isempty(yIndex));
 end
 
 function testContoursAndVectors()
@@ -802,6 +837,44 @@ function testMapProjectionsAndFallbacks()
     assert(strcmp(regularGeo.projection, 'equirectangular'));
     assert(isequal(regularX, longitude) && isequal(regularY, latitude));
 
+    % NCO can retain WRF XLONG/XLAT while dropping MAP_PROJ. An unmistakable
+    % polar grid must still recover a rectangular projected domain.
+    inferredPolar = polar;
+    inferredPolar.centralLongitude = 12;
+    inferredPolar.standardParallel = 75;
+    [polarX, polarY] = ndgrid((-3:3) .* 45000, (-4:4) .* 45000);
+    [polarLongitude, polarLatitude] = inversePolarForTest( ...
+        polarX, polarY, inferredPolar);
+    polarAxes.x = syntheticAxis('XLONG', 'Longitude', 'degrees_east', ...
+        'longitude', 'X', polarLongitude);
+    polarAxes.y = syntheticAxis('XLAT', 'Latitude', 'degrees_north', ...
+        'latitude', 'Y', polarLatitude);
+    [~, inferredX, inferredY, ~, inferredGeo] = ...
+        mcv.prepareGeographicSlice(zeros(size(polarX)), ...
+        polarLongitude, polarLatitude, polarAxes, autoOptions);
+    assert(inferredGeo.isProjected && inferredGeo.canShowCoast);
+    assert(strcmp(inferredGeo.projection, 'polar_stereographic'));
+    assert(strcmp(inferredGeo.mapProjection.source, 'inferred'));
+    assert(isvector(inferredX) && isvector(inferredY));
+    assert(max(abs(diff(inferredX) - median(diff(inferredX)))) < 1e-6);
+    assert(max(abs(diff(inferredY) - median(diff(inferredY)))) < 1e-6);
+
+    southernPolar = inferredPolar;
+    southernPolar.latitudeOfOrigin = -90;
+    southernPolar.standardParallel = -71;
+    southernPolar.centralLongitude = -30;
+    [southLongitude, southLatitude] = inversePolarForTest( ...
+        polarX, polarY, southernPolar);
+    southAxes.x = syntheticAxis('XLONG', 'Longitude', 'degrees_east', ...
+        'longitude', 'X', southLongitude);
+    southAxes.y = syntheticAxis('XLAT', 'Latitude', 'degrees_north', ...
+        'latitude', 'Y', southLatitude);
+    southProjection = mcv.inferMapProjection( ...
+        southLongitude, southLatitude, southAxes);
+    assert(southProjection.canProject);
+    assert(southProjection.latitudeOfOrigin == -90);
+    assert(abs(southProjection.centralLongitude + 30) < 1e-8);
+
     [~, projectedX, projectedY, projectedAxes, projectedGeo] = ...
         mcv.prepareGeographicSlice(data, longitude, latitude, ...
         geographicAxes, autoOptions, cfInfo, fieldVariable);
@@ -845,11 +918,33 @@ function [longitude, latitude] = inverseLambertForTest(x, y, projection)
     longitude = (lambda0 + theta ./ cone) .* 180 ./ pi;
 end
 
+function [longitude, latitude] = inversePolarForTest(x, y, projection)
+    hemisphere = sign(projection.latitudeOfOrigin);
+    if hemisphere == 0, hemisphere = 1; end
+    scale = (1 + sin(abs(projection.standardParallel) .* pi ./ 180)) ./ 2;
+    rho = hypot(x, y);
+    latitude = hemisphere .* (pi ./ 2 - ...
+        2 .* atan(rho ./ (2 .* projection.earthRadius .* scale)));
+    delta = atan2(x, -hemisphere .* y);
+    longitude = projection.centralLongitude + delta .* 180 ./ pi;
+    longitude = mod(longitude + 180, 360) - 180;
+    latitude = latitude .* 180 ./ pi;
+end
+
 function testRangeAndGeography()
     assert(abs(mcv.percentile([1, 2, 3, 4], 25) - 1.75) < 1e-12);
     assert(abs(mcv.percentile([1, 2, 3, 4], 98) - 3.94) < 1e-12);
     assert(strcmp(mcv.variableUnitsLabel('temperature', 'K'), 'temperature [K]'));
     assert(strcmp(mcv.variableUnitsLabel('mask', ''), 'mask'));
+    unitVariable = struct('Name', 'temperature', 'Attributes', ...
+        struct('Name', 'units', 'Value', 'K'));
+    assert(strcmp(mcv.variableUnits(unitVariable), 'K'));
+    acetVariable = struct('Name', 'acet', 'Attributes', ...
+        struct('Name', 'units', 'Value', char(0)));
+    assert(strcmp(mcv.variableUnits(acetVariable), 'ppmv'));
+    unknownVariable = struct('Name', 'unknown', 'Attributes', ...
+        struct('Name', 'units', 'Value', char(0)));
+    assert(isempty(mcv.variableUnits(unknownVariable)));
     assert(isequal(mcv.coastlineColor('Black'), [0, 0, 0]));
     assert(isequal(mcv.coastlineColor('White'), [1, 1, 1]));
     assert(isequal(mcv.coastlineColor('Red'), [0.90, 0.10, 0.10]));
@@ -1174,6 +1269,15 @@ function testDimensionSelection()
     assert(isequal(dimensions, [1, 2]) && cutDimension == 3 && strcmp(planeName, 'XY'));
     [dimensions, cutDimension] = mcv.planeDimensions(mapping, 3);
     assert(isequal(dimensions, [1, 3]) && cutDimension == 2);
+    fourDimensionalVariable = struct('Size', [150, 150, 44, 1]);
+    assert(mcv.defaultPlaneCutIndex( ...
+        fourDimensionalVariable, mapping, 2, 1) == 75);
+    assert(mcv.defaultPlaneCutIndex( ...
+        fourDimensionalVariable, mapping, 1, 1) == 75);
+    assert(mcv.defaultPlaneCutIndex( ...
+        fourDimensionalVariable, mapping, 3, 1) == 1);
+    assert(mcv.defaultPlaneCutIndex( ...
+        fourDimensionalVariable, mapping, 2, 27) == 27);
     fixedDimensions = setdiff(1:4, dimensions, 'stable');
     temporalVariable = struct( ...
         'Dimensions', struct('Name', {'x', 'y', 'z', 'time'}));

@@ -52,6 +52,18 @@ function [data, xCoordinate, yCoordinate, axesInfo, geoInfo] = ...
     geoInfo.longitudeValues = longitude;
     geoInfo.latitudeValues = latitude;
 
+    % NCO subsets of WRF output often keep XLONG/XLAT but omit every global
+    % MAP_PROJ attribute. Infer only an unmistakably rectangular polar WRF
+    % grid; all other metadata-free grids retain the lon/lat fallback.
+    if strcmp(requestedProjection, 'auto') && ...
+            ~detectedProjection.canProject
+        inferredProjection = mcv.inferMapProjection( ...
+            longitude, latitude, axesInfo);
+        if inferredProjection.canProject
+            detectedProjection = inferredProjection;
+        end
+    end
+
     if strcmp(requestedProjection, 'auto') && ...
             nativeMetric && ~detectedProjection.canProject
         xCoordinate = native.x;

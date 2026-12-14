@@ -25,6 +25,8 @@ MCVIEW currently provides:
 - free selection of the X and Y dimensions;
 - spatial slicing along the axis orthogonal to the displayed plane;
 - quick XY, XZ, and YZ plane selection based on CF names and attributes;
+- centred initial horizontal cuts for XZ/YZ views, avoiding empty lateral
+  boundary slices while preserving manually selected indices;
 - automatic selection of the axis orthogonal to the displayed plane, with cut
   positions specified either by index or physical coordinate;
 - independent spatial-cut and temporal dimensions, for example an XZ slice at
@@ -83,10 +85,14 @@ MCVIEW currently provides:
 - automatic native map projections from CF `grid_mapping` metadata or WRF
   `MAP_PROJ` attributes, including Lambert conformal, Mercator, polar
   stereographic, and rotated longitude/latitude grids;
+- conservative recovery of polar WRF projections when an NCO subset retains
+  `XLAT`/`XLONG` but omits the global `MAP_PROJ` attributes;
 - rectangular WRF-domain rendering with coastlines transformed by exactly the
   same projection as the model field, without requiring Mapping Toolbox;
 - cell-centered curvilinear rendering without the half-grid offset produced by
   using center coordinates directly as flat-surface vertices;
+- live pointer readout in Selection details, below the statistics, showing the
+  nearest grid-cell coordinates, value, and units on rectilinear or curved maps;
 - safe map fallbacks: regular longitude/latitude grids are drawn directly,
   while metric Cartesian grids with no projection metadata retain their native
   axes and disable coastlines instead of guessing a georeference; degenerate

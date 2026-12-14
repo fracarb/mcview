@@ -565,6 +565,16 @@ function figureHandle = createViewer(environment, initialFilename)
         'Units', 'normalized', 'Position', layout.detailsText, ...
         'HorizontalAlignment', 'left', 'BackgroundColor', [1, 1, 1], ...
         'ForegroundColor', [0.25, 0.25, 0.25]);
+    handles.cursorText = uicontrol(handles.detailsPanel, ...
+        'Style', 'text', 'String', '', 'Tag', 'mcviewCursorReadout', ...
+        'Units', 'normalized', 'Position', layout.cursorText, ...
+        'HorizontalAlignment', 'left', 'BackgroundColor', [1, 1, 1], ...
+        'ForegroundColor', [0.12, 0.36, 0.58], 'FontSize', 9);
+    handles.cursorValueText = uicontrol(handles.detailsPanel, ...
+        'Style', 'text', 'String', '', 'Tag', 'mcviewCursorValue', ...
+        'Units', 'normalized', 'Position', layout.cursorValueText, ...
+        'HorizontalAlignment', 'left', 'BackgroundColor', [1, 1, 1], ...
+        'ForegroundColor', [0.12, 0.36, 0.58], 'FontSize', 9);
 
     state = struct();
     state.environment = environment;
@@ -624,6 +634,7 @@ function figureHandle = createViewer(environment, initialFilename)
         'wasDownsampled', false);
     state.cancelRequested = false;
     guidata(figureHandle, state);
+    set(figureHandle, 'WindowButtonMotionFcn', @onPointerMoved);
     clearVariableSelection();
     setStatus('Open a dataset and select a variable.', false);
 
@@ -860,6 +871,8 @@ function figureHandle = createViewer(environment, initialFilename)
         set(handles.compareButton, 'Enable', 'off');
         updatePlotControlAvailability();
         set(handles.detailsText, 'String', '');
+        set(handles.cursorText, 'String', '');
+        set(handles.cursorValueText, 'String', '');
         updateMapControlAvailability(struct('canShowCoast', false));
         showEmptyAxes('Select a variable from the left panel.');
     end
@@ -1004,6 +1017,11 @@ function figureHandle = createViewer(environment, initialFilename)
         current.xDimension = dimensions(1);
         current.yDimension = dimensions(2);
         current.cutDimension = cutDimension;
+        if cutDimension > 0
+            current.indices(cutDimension) = mcv.defaultPlaneCutIndex( ...
+                variableInfo, mapping, cutDimension, ...
+                current.indices(cutDimension));
+        end
         current.activePlane = planeName;
         current.clickedPoint = [];
         guidata(figureHandle, current);
@@ -1570,7 +1588,7 @@ function figureHandle = createViewer(environment, initialFilename)
         else
             name = variableInfo.Name;
         end
-        units = mcv.getAttribute(variableInfo, 'units', '');
+        units = mcv.variableUnits(variableInfo);
         if isnumeric(units), units = num2str(units); end
         if isempty(units)
             label = name;
@@ -2104,7 +2122,8 @@ function figureHandle = createViewer(environment, initialFilename)
         catch exception
             removeViewerColorbar();
             cla(handles.axes);
-            set(handles.detailsText, 'String', '');
+            set(handles.detailsText, 'String', ...
+                {'Plot error:'; exception.message});
             setStatus(exception.message, true);
         end
     end
@@ -2211,21 +2230,50 @@ function figureHandle = createViewer(environment, initialFilename)
             applyDateTicks(axesInfo.x, 'x');
             applyDateTicks(axesInfo.y, 'y');
             warningMessage = drawVectorOverlay(variableInfo);
-            applyGeographicDecoration();
+            try
+                applyGeographicDecoration();
+            catch exception
+                warningMessage = appendPlotWarning(warningMessage, ...
+                    ['Map overlay: ', exception.message]);
+            end
         end
 
         applyAxisDirections();
         applyColormap();
         if current.yDimension > 0
-            colorbarHandle = findViewerColorbar();
-            if isempty(colorbarHandle)
-                % Create the colorbar last so caxis, colormap, limits, and
-                % projection remain stable while MATLAB connects the new
-                % colorbar's MapColorSpace listeners.
-                colorbarHandle = colorbar(handles.axes);
+            try
+                colorbarHandle = findViewerColorbar();
+                if isempty(colorbarHandle)
+                    % Create the colorbar last so caxis, colormap, limits,
+                    % and projection remain stable while MATLAB connects
+                    % the new colorbar's MapColorSpace listeners.
+                    if mcv.isOctave()
+                        % Octave/gnuplot's automatic placement asks the
+                        % parent uipanel for the private figure property
+                        % __graphics_toolkit__. A manual position bypasses
+                        % that Octave bug while keeping the colorbar inside
+                        % the Plot panel.
+                        colorbarHandle = colorbar(handles.axes, ...
+                            'Position', layout.colorbar);
+                    else
+                        colorbarHandle = colorbar(handles.axes);
+                    end
+                end
+                % Existing colorbars must follow variable and unit changes.
                 mcv.setColorbarLabel(colorbarHandle, variableInfo.Name, ...
-                    mcv.getAttribute(variableInfo, 'units', ''));
+                    mcv.variableUnits(variableInfo));
+            catch exception
+                warningMessage = appendPlotWarning(warningMessage, ...
+                    ['Colorbar: ', exception.message]);
             end
+        end
+    end
+
+    function message = appendPlotWarning(message, addition)
+        if isempty(message)
+            message = addition;
+        else
+            message = [message, ' | ', addition];
         end
     end
 
@@ -2546,7 +2594,7 @@ function figureHandle = createViewer(environment, initialFilename)
 
     function label = variableLabel(variableInfo)
         longName = mcv.getAttribute(variableInfo, 'long_name', variableInfo.Name);
-        units = mcv.getAttribute(variableInfo, 'units', '');
+        units = mcv.variableUnits(variableInfo);
         if isnumeric(longName), longName = num2str(longName); end
         if isnumeric(units), units = num2str(units); end
         if isempty(units)
@@ -2760,21 +2808,67 @@ function figureHandle = createViewer(environment, initialFilename)
             axisInfo.name, index, value, axisInfo.units);
     end
 
+    function onPointerMoved(~, ~)
+        try
+            current = guidata(figureHandle);
+            if current.variableIndex == 0 || current.yDimension == 0 || ...
+                    isempty(current.renderedData)
+                setCursorText('');
+                return;
+            end
+            point = get(handles.axes, 'CurrentPoint');
+            xLimits = get(handles.axes, 'XLim');
+            yLimits = get(handles.axes, 'YLim');
+            xValue = point(1, 1);
+            yValue = point(1, 2);
+            if xValue < min(xLimits) || xValue > max(xLimits) || ...
+                    yValue < min(yLimits) || yValue > max(yLimits)
+                setCursorText('');
+                return;
+            end
+            [xIndex, yIndex] = mcv.nearestGridPoint( ...
+                current.xCoordinate, current.yCoordinate, xValue, yValue);
+            if isempty(xIndex) || isempty(yIndex) || ...
+                    xIndex > size(current.renderedData, 1) || ...
+                    yIndex > size(current.renderedData, 2)
+                setCursorText('');
+                return;
+            end
+            variableInfo = current.info.Variables(current.variableIndex);
+            % Report the actual pointer position, matching Octave's native
+            % coordinate bar. Only the sampled value is taken from the
+            % nearest NetCDF cell.
+            xText = pointerAxisText('X', current.axesInfo.x, xValue);
+            yText = pointerAxisText('Y', current.axesInfo.y, yValue);
+            valueText = pointerValueText(variableInfo, ...
+                current.renderedData(xIndex, yIndex));
+            setCursorText(sprintf('%s; %s', xText, yText), valueText);
+        catch
+            setCursorText('');
+        end
+    end
+
+    function setCursorText(coordinates, value)
+        if nargin < 2, value = ''; end
+        if ishandle(handles.cursorText) && ...
+                ~strcmp(get(handles.cursorText, 'String'), coordinates)
+            set(handles.cursorText, 'String', coordinates);
+        end
+        if ishandle(handles.cursorValueText) && ...
+                ~strcmp(get(handles.cursorValueText, 'String'), value)
+            set(handles.cursorValueText, 'String', value);
+        end
+    end
+
     function onPlotClicked(~, ~)
         current = guidata(figureHandle);
         if isempty(current.renderedData) || current.yDimension == 0
             return;
         end
         point = get(handles.axes, 'CurrentPoint');
-        if isvector(current.xCoordinate) && isvector(current.yCoordinate)
-            [~, xIndex] = min(abs(current.xCoordinate - point(1, 1)));
-            [~, yIndex] = min(abs(current.yCoordinate - point(1, 2)));
-        else
-            distance = (double(current.xCoordinate) - point(1, 1)) .^ 2 + ...
-                (double(current.yCoordinate) - point(1, 2)) .^ 2;
-            [~, linearIndex] = min(distance(:));
-            [xIndex, yIndex] = ind2sub(size(distance), linearIndex);
-        end
+        [xIndex, yIndex] = mcv.nearestGridPoint( ...
+            current.xCoordinate, current.yCoordinate, ...
+            point(1, 1), point(1, 2));
         if isempty(xIndex) || isempty(yIndex)
             return;
         end
@@ -2799,7 +2893,55 @@ function figureHandle = createViewer(environment, initialFilename)
         yText = coordinateText(current.axesInfo.y, xIndex, yIndex);
         current.clickedPointLabel = sprintf('%s; %s', xText, yText);
         guidata(figureHandle, current);
-        setStatus(sprintf('%s; %s; value = %.10g', xText, yText, value), false);
+        variableInfo = current.info.Variables(current.variableIndex);
+        setStatus(sprintf('%s; %s; %s', xText, yText, ...
+            variableValueText(variableInfo, value)), false);
+    end
+
+    function textValue = variableValueText(variableInfo, value)
+        units = mcv.variableUnits(variableInfo);
+        label = mcv.variableUnitsLabel(variableInfo.Name, units);
+        textValue = sprintf('%s = %s', label, num2str(double(value), 10));
+    end
+
+    function textValue = pointerAxisText(label, axisInfo, value)
+        if isfield(axisInfo, 'isTime') && axisInfo.isTime
+            valueText = datestr(value, 'yyyy-mm-dd HH:MM:SS');
+        else
+            valueText = num2str(double(value), 6);
+        end
+        textValue = sprintf('%s = %s', ...
+            labelWithUnits(label, axisInfo.units), valueText);
+    end
+
+    function textValue = pointerValueText(variableInfo, value)
+        units = mcv.variableUnits(variableInfo);
+        units = cleanUnits(units);
+        valueText = num2str(double(value), 6);
+        if isempty(units)
+            textValue = sprintf('Value: %s', valueText);
+        else
+            textValue = sprintf('Value [%s]: %s', units, valueText);
+        end
+    end
+
+    function label = labelWithUnits(name, units)
+        units = cleanUnits(units);
+        if isempty(units)
+            label = name;
+        else
+            label = sprintf('%s [%s]', name, units);
+        end
+    end
+
+    function units = cleanUnits(units)
+        if isnumeric(units), units = num2str(units); end
+        if iscell(units) && ~isempty(units), units = units{1}; end
+        units = char(units);
+        if ~isempty(units)
+            units(units < 32 | units == 127) = ' ';
+            units = strtrim(units);
+        end
     end
 
     function textValue = coordinateText(axisInfo, index, secondIndex)
@@ -3056,7 +3198,7 @@ function figureHandle = createViewer(environment, initialFilename)
         end
         colorbarHandle = colorbar(hovmollerAxes);
         mcv.setColorbarLabel(colorbarHandle, variableInfo.Name, ...
-            mcv.getAttribute(variableInfo, 'units', ''));
+            mcv.variableUnits(variableInfo));
     end
 
     function onProfile(~, ~)
@@ -3268,7 +3410,7 @@ function figureHandle = createViewer(environment, initialFilename)
             slice.title = variableInfo.Name;
         end
         slice.variableName = variableInfo.Name;
-        units = mcv.getAttribute(variableInfo, 'units', '');
+        units = mcv.variableUnits(variableInfo);
         if isnumeric(units), units = num2str(units); end
         slice.units = char(units);
     end
@@ -3296,7 +3438,7 @@ function figureHandle = createViewer(environment, initialFilename)
             return;
         end
         variableInfo = current.info.Variables(current.variableIndex);
-        units = mcv.getAttribute(variableInfo, 'units', '');
+        units = mcv.variableUnits(variableInfo);
         if isnumeric(units), units = num2str(units); end
         try
             mcv.createEditableFigure(handles.axes, variableInfo.Name, ...
@@ -3523,7 +3665,7 @@ function figureHandle = createViewer(environment, initialFilename)
         metadata.name = variableInfo.Name;
         metadata.longName = mcv.getAttribute( ...
             variableInfo, 'long_name', variableInfo.Name);
-        metadata.units = mcv.getAttribute(variableInfo, 'units', '');
+        metadata.units = mcv.variableUnits(variableInfo);
         metadata.exportMode = mode;
         metadata.originalSize = double(variableInfo.Size(:))';
         if isempty(variableInfo.Dimensions)
@@ -3585,6 +3727,9 @@ function figureHandle = createViewer(environment, initialFilename)
         set(handles.statusText, 'String', message);
         if isError
             set(handles.statusText, 'ForegroundColor', errorColor);
+            if ishandle(handles.detailsText)
+                set(handles.detailsText, 'String', {'Error:'; message});
+            end
         else
             set(handles.statusText, 'ForegroundColor', [0.25, 0.25, 0.25]);
         end

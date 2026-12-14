@@ -116,7 +116,12 @@ function layout = viewerLayout()
 
     % Plot-panel axes: explicit margins leave room for labels and colorbar.
     layout.axes = [0.085, 0.135, 0.760, 0.775];
+    layout.colorbar = [0.870, 0.135, 0.035, 0.775];
 
-    % Selection-details panel.
-    layout.detailsText = [0.015, 0.075, 0.970, 0.800];
+    % Selection details: compact statistics and two independent single-line
+    % cursor controls. Separate controls prevent the Value line from being
+    % clipped by MATLAB/Octave text-widget vertical alignment.
+    layout.detailsText = [0.015, 0.430, 0.970, 0.500];
+    layout.cursorText = [0.015, 0.230, 0.970, 0.160];
+    layout.cursorValueText = [0.015, 0.040, 0.970, 0.160];
 end
